@@ -1,0 +1,99 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#111111">
+  <title>MyAppForMovies</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div id="profileGate" class="profile-gate">
+    <h1><span>MyApp</span>ForMovies</h1>
+    <p>Qui regarde aujourd'hui ?</p>
+    <div class="profiles">
+      <button onclick="chooseProfile('Enfant')">🧸<br>Enfant</button>
+      <button onclick="chooseProfile('Ado')">⚡<br>Ado</button>
+      <button onclick="chooseProfile('Adulte')">◆<br>Adulte</button>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <header>
+      <h2><span>MyApp</span>ForMovies</h2>
+      <button onclick="openSettings()">⚙</button>
+    </header>
+
+    <nav>
+      <button onclick="showPage('Accueil')">⌂ Accueil</button>
+      <button onclick="showPage('Film')">▣ Film</button>
+      <button onclick="showPage('Série')">▤ Série</button>
+      <button onclick="showPage('Profil')">♙ Profil</button>
+    </nav>
+
+    <main>
+      <section id="Accueil" class="page">
+        <div class="hero">
+          <span>À LA UNE</span>
+          <h1>AVENGERS:<br>DOOMSDAY</h1>
+          <p>Un événement exceptionnel arrive.</p>
+          <button onclick="openMovie('Avengers: Doomsday')">
+            ▶ REGARDER LE FILM
+          </button>
+        </div>
+
+        <h2>Continuer à regarder</h2>
+        <div id="continueList" class="movies"></div>
+
+        <h2>Films populaires</h2>
+        <div id="homeMovies" class="movies"></div>
+
+        <h2>Séries populaires</h2>
+        <div id="homeSeries" class="movies"></div>
+      </section>
+
+      <section id="Film" class="page hidden">
+        <h1>Films</h1>
+        <div id="movieList" class="grid"></div>
+      </section>
+
+      <section id="Série" class="page hidden">
+        <h1>Séries</h1>
+        <div id="seriesList" class="grid"></div>
+      </section>
+
+      <section id="Profil" class="page hidden">
+        <h1>Mon profil</h1>
+        <h2 id="profileName"></h2>
+        <button onclick="changeProfile()">Changer de profil</button>
+        <button onclick="toggleTheme()">Changer le thème</button>
+        <p>Version v.0.0.01</p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="settings">
+    <button onclick="closeSettings()">✕</button>
+    <h2>Paramètres</h2>
+    <button onclick="changeProfile()">Modifier le profil</button>
+    <button onclick="toggleTheme()">Clair / Foncé</button>
+    <p>Version v.0.0.01</p>
+  </dialog>
+
+  <dialog id="details">
+    <button onclick="closeDetails()">✕</button>
+    <h2 id="detailTitle"></h2>
+    <p id="detailDescription"></p>
+    <p id="detailMeta"></p>
+    <button onclick="showAbout()">ⓘ À propos</button>
+    <p id="aboutText" class="hidden"></p>
+    <div id="rating">☆ ☆ ☆ ☆ ☆</div>
+    <button onclick="publishRating()">Publier</button>
+    <button onclick="watchSelected()">▶ REGARDER</button>
+  </dialog>
+
+  <script src="script.js"></script>
+</body>
+</html>
