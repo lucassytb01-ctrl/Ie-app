@@ -1,139 +1,284 @@
-
-const messagesElement = document.getElementById("messages");
-const promptInput = document.getElementById("prompt");
-const sendButton = document.getElementById("sendButton");
+const messageInput = document.getElementById("message");
+const sendBtn = document.getElementById("sendBtn");
+const chat = document.getElementById("chat");
 const welcome = document.getElementById("welcome");
-const historyElement = document.getElementById("history");
+const sidebar = document.getElementById("sidebar");
+const overlay = document.getElementById("overlay");
 
-let conversations = JSON.parse(
-  localStorage.getItem("orlon_conversations") || "[]"
-);
+const plusBtn = document.getElementById("plusBtn");
+const attachMenu = document.getElementById("attachMenu");
+const photoInput = document.getElementById("photoInput");
+const fileInput = document.getElementById("fileInput");
+const attachmentPreview = document.getElementById("attachmentPreview");
 
-let currentId = null;
+let history = [];
+let attachments = [];
 let busy = false;
 
-function save() {
-  localStorage.setItem(
-    "orlon_conversations",
-    JSON.stringify(conversations)
-  );
+const MAX_PHOTOS = 2;
+const MAX_DOCUMENTS = 3;
+const MAX_FILE_SIZE = 1024 * 1024;
+
+function closeMenu() {
+  sidebar.classList.remove("open");
+  overlay.classList.remove("show");
 }
+
+document.getElementById("menuBtn").onclick = () => {
+  sidebar.classList.toggle("open");
+  overlay.classList.toggle("show");
+};
+
+overlay.onclick = closeMenu;
+
+document.getElementById("newChat").onclick = newChat;
+document.getElementById("newChatTop").onclick = newChat;
 
 function newChat() {
-  currentId = Date.now().toString();
-  conversations.unshift({
-    id: currentId,
-    title: "Nouvelle conversation",
-    messages: []
+  history = [];
+  attachments = [];
+  chat.innerHTML = "";
+  welcome.style.display = "block";
+  messageInput.value = "";
+  attachMenu.classList.add("hidden");
+  closeMenu();
+  renderAttachments();
+}
+
+plusBtn.onclick = () => {
+  attachMenu.classList.toggle("hidden");
+};
+
+document.getElementById("choosePhotos").onclick = () => {
+  attachMenu.classList.add("hidden");
+  photoInput.click();
+};
+
+document.getElementById("chooseFiles").onclick = () => {
+  attachMenu.classList.add("hidden");
+  fileInput.click();
+};
+
+function fileToDataURL(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("Lecture du fichier impossible."));
+
+    reader.readAsDataURL(file);
   });
-
-  save();
-  renderHistory();
-  renderMessages();
 }
 
-function currentChat() {
-  return conversations.find(c => c.id === currentId);
-}
+async function compressImage(file) {
+  const image = new Image();
+  const url = URL.createObjectURL(file);
 
-function renderHistory() {
-  historyElement.replaceChildren();
-
-  conversations.forEach(chat => {
-    const button = document.createElement("button");
-    button.textContent = "💬 " + chat.title;
-    button.addEventListener("click", () => {
-      currentId = chat.id;
-      renderMessages();
-      document.getElementById("sidebar").classList.remove("open");
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = reject;
+      image.src = url;
     });
-    historyElement.appendChild(button);
-  });
+
+    const maxSide = 1200;
+    const scale = Math.min(
+      1,
+      maxSide / Math.max(image.width, image.height)
+    );
+
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(image.width * scale);
+    canvas.height = Math.round(image.height * scale);
+
+    const context = canvas.getContext("2d");
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+
+    return canvas.toDataURL("image/jpeg", 0.72);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
-function addMessage(role, content) {
-  const wrapper = document.createElement("div");
-  wrapper.className = "message " + role;
+photoInput.addEventListener("change", async () => {
+  const files = Array.from(photoInput.files || []);
+  photoInput.value = "";
 
-  const avatar = document.createElement("div");
-  avatar.className = "message-avatar";
-  avatar.textContent = role === "user" ? "U" : "O";
+  const existing = attachments.filter(item => item.isImage).length;
 
-  const body = document.createElement("div");
-
-  const name = document.createElement("div");
-  name.className = "message-name";
-  name.textContent = role === "user" ? "VOUS" : "ORLON AI";
-
-  const text = document.createElement("div");
-  text.className = "message-content";
-  text.textContent = content;
-
-  body.append(name, text);
-  wrapper.append(avatar, body);
-  messagesElement.appendChild(wrapper);
-
-  return text;
-}
-
-function renderMessages() {
-  messagesElement.replaceChildren();
-
-  const chat = currentChat();
-  const hasMessages = chat && chat.messages.length > 0;
-
-  welcome.style.display = hasMessages ? "none" : "block";
-
-  if (!chat) return;
-
-  chat.messages.forEach(message => {
-    addMessage(message.role === "assistant" ? "assistant" : "user",
-      message.content);
-  });
-
-  scrollBottom();
-}
-
-function scrollBottom() {
-  const area = document.getElementById("conversation");
-  area.scrollTop = area.scrollHeight;
-}
-
-async function sendMessage() {
-  const text = promptInput.value.trim();
-
-  if (!text || busy) return;
-
-  if (!currentChat()) newChat();
-
-  const chat = currentChat();
-
-  if (chat.messages.length >= 40) {
-    alert("Cette conversation est trop longue. Crée une nouvelle discussion.");
+  if (existing + files.length > MAX_PHOTOS) {
+    alert("Tu peux importer 2 photos maximum par message.");
     return;
   }
 
-  busy = true;
-  sendButton.disabled = true;
-  promptInput.value = "";
-  promptInput.style.height = "42px";
+  for (const file of files) {
+    if (!file.type.startsWith("image/")) continue;
 
-  chat.messages.push({
-    role: "user",
-    content: text
-  });
+    try {
+      const data = await compressImage(file);
 
-  if (chat.messages.length === 1) {
-    chat.title = text.slice(0, 35);
-    renderHistory();
+      attachments.push({
+        name: file.name,
+        type: "image/jpeg",
+        data,
+        isImage: true
+      });
+    } catch {
+      alert("Impossible de lire la photo " + file.name);
+    }
   }
 
+  renderAttachments();
+});
+
+fileInput.addEventListener("change", async () => {
+  const files = Array.from(fileInput.files || []);
+  fileInput.value = "";
+
+  const existing = attachments.filter(item => !item.isImage).length;
+
+  if (existing + files.length > MAX_DOCUMENTS) {
+    alert("Tu peux importer 3 documents maximum par message.");
+    return;
+  }
+
+  for (const file of files) {
+    if (file.type.startsWith("image/")) {
+      alert("Pour les photos, utilise le bouton Photos.");
+      continue;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      alert(file.name + " dépasse la limite de 1 Mo.");
+      continue;
+    }
+
+    try {
+      const data = await fileToDataURL(file);
+
+      attachments.push({
+        name: file.name,
+        type: file.type || "application/octet-stream",
+        data,
+        isImage: false
+      });
+    } catch {
+      alert("Impossible de lire " + file.name);
+    }
+  }
+
+  renderAttachments();
+});
+
+function renderAttachments() {
+  attachmentPreview.innerHTML = "";
+
+  attachments.forEach((item, index) => {
+    const chip = document.createElement("div");
+    chip.className = "attachment-chip";
+
+    const name = document.createElement("span");
+    name.textContent = (item.isImage ? "🖼️ " : "📎 ") + item.name;
+
+    const remove = document.createElement("button");
+    remove.textContent = "×";
+    remove.setAttribute("aria-label", "Retirer le fichier");
+
+    remove.onclick = () => {
+      attachments.splice(index, 1);
+      renderAttachments();
+    };
+
+    chip.append(name, remove);
+    attachmentPreview.appendChild(chip);
+  });
+}
+
+function escapeHTML(text) {
+  return text.replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
+}
+
+function formatMarkdown(text) {
+  let safe = escapeHTML(text);
+  const blocks = [];
+
+  safe = safe.replace(/```([\s\S]*?)```/g, (_, code) => {
+    const token = `BLOCKTOKEN${blocks.length}END`;
+    blocks.push("<pre><code>" + code + "</code></pre>");
+    return token;
+  });
+
+  safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+  safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+  safe = safe.replace(/\*(.*?)\*/g, "<em>$1</em>");
+  safe = safe.replace(/^### (.*)$/gm, "<h3>$1</h3>");
+  safe = safe.replace(/^## (.*)$/gm, "<h2>$1</h2>");
+  safe = safe.replace(/^# (.*)$/gm, "<h1>$1</h1>");
+  safe = safe.replace(/^- (.*)$/gm, "• $1");
+  safe = safe.replace(/\n/g, "<br>");
+
+  blocks.forEach((block, index) => {
+    safe = safe.replace(`BLOCKTOKEN${index}END`, block);
+  });
+
+  return safe;
+}
+
+function addMessage(role, text, images = []) {
+  const div = document.createElement("div");
+  div.className = "message " + role;
+
+  if (role === "assistant") {
+    div.innerHTML = formatMarkdown(text);
+  } else {
+    const content = document.createElement("div");
+    content.textContent = text || "Pièces jointes";
+    div.appendChild(content);
+
+    images.forEach(image => {
+      const img = document.createElement("img");
+      img.src = image.data;
+      img.alt = image.name;
+      div.appendChild(img);
+    });
+  }
+
+  chat.appendChild(div);
+  div.scrollIntoView({ behavior: "smooth", block: "end" });
+
+  return div;
+}
+
+async function sendMessage() {
+  const text = messageInput.value.trim();
+
+  if ((!text && attachments.length === 0) || busy) return;
+
+  busy = true;
+  sendBtn.disabled = true;
+  plusBtn.disabled = true;
+
   welcome.style.display = "none";
-  addMessage("user", text);
 
-  const responseElement = addMessage("assistant", "ORLON réfléchit...");
+  const currentAttachments = [...attachments];
+  attachments = [];
+  renderAttachments();
 
-  scrollBottom();
+  const images = currentAttachments.filter(item => item.isImage);
+  const documents = currentAttachments.filter(item => !item.isImage);
+
+  const visibleText = text || "Analyse les pièces jointes.";
+  addMessage("user", visibleText, images);
+
+  messageInput.value = "";
+
+  const loading = addMessage("assistant", "ORLON AI réfléchit...");
 
   try {
     const response = await fetch("/api/chat", {
@@ -142,81 +287,71 @@ async function sendMessage() {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        messages: chat.messages.slice(-20)
+        messages: history,
+        text: visibleText,
+        attachments: currentAttachments
       })
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.error || "Erreur du serveur.");
+      throw new Error(data.error || "Erreur de connexion.");
     }
 
-    if (!data.reply) {
-      throw new Error("Le modèle n'a pas fourni de réponse.");
-    }
+    loading.remove();
 
-    responseElement.textContent = data.reply;
+    const answer = data.reply || "Je n'ai pas réussi à répondre.";
 
-    chat.messages.push({
-      role: "assistant",
-      content: data.reply
+    const contextText = [
+      visibleText,
+      data.contextText || ""
+    ].filter(Boolean).join("\n\n");
+
+    const userContent = images.length
+      ? [
+          { type: "text", text: contextText },
+          ...images.map(image => ({
+            type: "image_url",
+            image_url: { url: image.data }
+          }))
+        ]
+      : contextText;
+
+    history.push({
+      role: "user",
+      content: userContent
     });
 
-    save();
+    history.push({
+      role: "assistant",
+      content: answer
+    });
+
+    addMessage("assistant", answer);
 
   } catch (error) {
-    responseElement.textContent =
-      "Une erreur est survenue : " + error.message;
-    responseElement.classList.add("error");
+    loading.textContent = "Erreur : " + error.message;
+  } finally {
+    busy = false;
+    sendBtn.disabled = false;
+    plusBtn.disabled = false;
+    messageInput.focus();
   }
-
-  busy = false;
-  sendButton.disabled = false;
-  promptInput.focus();
-  scrollBottom();
 }
 
-sendButton.addEventListener("click", sendMessage);
+sendBtn.addEventListener("click", sendMessage);
 
-promptInput.addEventListener("keydown", event => {
+messageInput.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
     sendMessage();
   }
 });
 
-promptInput.addEventListener("input", () => {
-  promptInput.style.height = "42px";
-  promptInput.style.height =
-    Math.min(promptInput.scrollHeight, 150) + "px";
-});
-
-document.getElementById("newChat").addEventListener("click", () => {
-  newChat();
-  document.getElementById("sidebar").classList.remove("open");
-});
-
-document.getElementById("menuButton").addEventListener("click", () => {
-  document.getElementById("sidebar").classList.add("open");
-});
-
-document.getElementById("closeMenu").addEventListener("click", () => {
-  document.getElementById("sidebar").classList.remove("open");
-});
-
 document.querySelectorAll("[data-prompt]").forEach(button => {
   button.addEventListener("click", () => {
-    promptInput.value = button.dataset.prompt;
+    messageInput.value = button.dataset.prompt;
     sendMessage();
   });
 });
-
-renderHistory();
-
-if (conversations.length > 0) {
-  currentId = conversations[0].id;
-  renderMessages();
-} else {
-  welcome.style.display = "block";
-}
