@@ -1,240 +1,222 @@
 
-let profile = "";
-let selected = null;
-let rating = 0;
-let dark = false;
+const messagesElement = document.getElementById("messages");
+const promptInput = document.getElementById("prompt");
+const sendButton = document.getElementById("sendButton");
+const welcome = document.getElementById("welcome");
+const historyElement = document.getElementById("history");
 
-const movies = [
-  {
-    title: "Big Buck Bunny",
-    year: "2008",
-    type: "Film",
-    poster: "https://image.tmdb.org/t/p/w500/8W0DA5MGICJ6K6z6q4p0xw.jpg",
-    video: "https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4",
-    description: "Un lapin géant profite d'une journée dans la nature."
-  },
-  {
-    title: "Dune : Deuxième partie",
-    year: "2024",
-    type: "Film",
-    poster: "https://image.tmdb.org/t/p/w500/1pdfLvkbY9ohJlCjQH2CZjjYVvJ.jpg",
-    description: "Une aventure épique sur la planète Arrakis."
-  },
-  {
-    title: "Spider-Man: No Way Home",
-    year: "2021",
-    type: "Film",
-    poster: "https://image.tmdb.org/t/p/w500/1g0dhYtq4irTY1GPXvft6k4YLjm.jpg",
-    description: "Peter Parker affronte les conséquences de son identité révélée."
-  }
-];
+let conversations = JSON.parse(
+  localStorage.getItem("orlon_conversations") || "[]"
+);
 
-const series = [
-  {
-    title: "Stranger Things",
-    year: "2016",
-    type: "Série",
-    poster: "https://image.tmdb.org/t/p/w500/x2LSRK2Cm7MZhjluni1msVJ3wDF.jpg",
-    description: "Des événements étranges bouleversent une petite ville."
-  },
-  {
-    title: "Mercredi",
-    year: "2022",
-    type: "Série",
-    poster: "https://image.tmdb.org/t/p/w500/9PFonBhy4cQy7Jz20NpMygczOkv.jpg",
-    description: "Mercredi Addams enquête dans son école."
-  }
-];
+let currentId = null;
+let busy = false;
 
-function chooseProfile(name) {
-  profile = name;
-  document.getElementById("profileGate").classList.add("hidden");
-  document.getElementById("app").classList.remove("hidden");
-  document.getElementById("profileName").textContent = name;
-  render();
+function save() {
+  localStorage.setItem(
+    "orlon_conversations",
+    JSON.stringify(conversations)
+  );
 }
 
-function changeProfile() {
-  document.getElementById("settings").close();
-  document.getElementById("app").classList.add("hidden");
-  document.getElementById("profileGate").classList.remove("hidden");
-}
-
-function showPage(name) {
-  document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
-  document.getElementById(name).classList.remove("hidden");
-}
-
-function card(item) {
-  const div = document.createElement("div");
-  div.className = "movie";
-  div.innerHTML = `
-    <img src="${item.poster}" alt="${item.title}">
-    <h3>${item.title}</h3>
-    <small>${item.year}</small>
-  `;
-  div.onclick = () => openDetails(item);
-  return div;
-}
-
-function render() {
-  const all = [...movies, ...series];
-  document.getElementById("homeMovies").innerHTML = "";
-  document.getElementById("homeSeries").innerHTML = "";
-  document.getElementById("movieList").innerHTML = "";
-  document.getElementById("seriesList").innerHTML = "";
-  document.getElementById("continueList").innerHTML = "";
-
-  movies.forEach(item => {
-    document.getElementById("homeMovies").appendChild(card(item));
-    document.getElementById("movieList").appendChild(card(item));
+function newChat() {
+  currentId = Date.now().toString();
+  conversations.unshift({
+    id: currentId,
+    title: "Nouvelle conversation",
+    messages: []
   });
 
-  series.forEach(item => {
-    document.getElementById("homeSeries").appendChild(card(item));
-    document.getElementById("seriesList").appendChild(card(item));
+  save();
+  renderHistory();
+  renderMessages();
+}
+
+function currentChat() {
+  return conversations.find(c => c.id === currentId);
+}
+
+function renderHistory() {
+  historyElement.replaceChildren();
+
+  conversations.forEach(chat => {
+    const button = document.createElement("button");
+    button.textContent = "💬 " + chat.title;
+    button.addEventListener("click", () => {
+      currentId = chat.id;
+      renderMessages();
+      document.getElementById("sidebar").classList.remove("open");
+    });
+    historyElement.appendChild(button);
+  });
+}
+
+function addMessage(role, content) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "message " + role;
+
+  const avatar = document.createElement("div");
+  avatar.className = "message-avatar";
+  avatar.textContent = role === "user" ? "U" : "O";
+
+  const body = document.createElement("div");
+
+  const name = document.createElement("div");
+  name.className = "message-name";
+  name.textContent = role === "user" ? "VOUS" : "ORLON AI";
+
+  const text = document.createElement("div");
+  text.className = "message-content";
+  text.textContent = content;
+
+  body.append(name, text);
+  wrapper.append(avatar, body);
+  messagesElement.appendChild(wrapper);
+
+  return text;
+}
+
+function renderMessages() {
+  messagesElement.replaceChildren();
+
+  const chat = currentChat();
+  const hasMessages = chat && chat.messages.length > 0;
+
+  welcome.style.display = hasMessages ? "none" : "block";
+
+  if (!chat) return;
+
+  chat.messages.forEach(message => {
+    addMessage(message.role === "assistant" ? "assistant" : "user",
+      message.content);
   });
 
-  document.getElementById("continueList").appendChild(card(movies[0]));
+  scrollBottom();
 }
 
-function openMovie(title) {
-  const item = movies.find(m => m.title === title) || {
-    title,
-    type: "Film",
-    description: "La fiche du film sera disponible dans le catalogue."
-  };
-  openDetails(item);
+function scrollBottom() {
+  const area = document.getElementById("conversation");
+  area.scrollTop = area.scrollHeight;
 }
 
-function openDetails(item) {
-  selected = item;
-  rating = 0;
-  document.getElementById("detailTitle").textContent = item.title;
-  document.getElementById("detailDescription").textContent = item.description || "";
-  document.getElementById("detailMeta").textContent = `${item.year || ""} · ${item.type || ""}`;
-  document.getElementById("aboutText").classList.add("hidden");
-  document.getElementById("aboutText").textContent =
-    `Titre : ${item.title}\nAnnée : ${item.year || "Non renseignée"}\nInformations complémentaires à connecter à TMDB.`;
-  document.getElementById("rating").textContent = "☆ ☆ ☆ ☆ ☆";
-  document.getElementById("details").showModal();
-}
+async function sendMessage() {
+  const text = promptInput.value.trim();
 
-function closeDetails() {
-  document.getElementById("details").close();
-}
+  if (!text || busy) return;
 
-function showAbout() {
-  document.getElementById("aboutText").classList.toggle("hidden");
-}
+  if (!currentChat()) newChat();
 
-function publishRating() {
-  if (!rating) {
-    alert("Choisis d'abord une note.");
-    return;
-  }
-  alert(`Ta note : ${rating}/5`);
-}
+  const chat = currentChat();
 
-document.getElementById("rating").onclick = () => {
-  rating = rating >= 5 ? 1 : rating + 1;
-  document.getElementById("rating").textContent =
-    "★ ".repeat(rating) + "☆ ".repeat(5 - rating);
-};
-
-function watchSelected() {
-  if (!selected) return;
-
-  const item = selected;
-  closeDetails();
-
-  const win = window.open("", "_blank");
-  if (!win) {
-    alert("Autorise les fenêtres pop-up pour ouvrir le lecteur.");
+  if (chat.messages.length >= 40) {
+    alert("Cette conversation est trop longue. Crée une nouvelle discussion.");
     return;
   }
 
-  const safeTitle = item.title.replace(/[<>&"]/g, "");
-  const video = item.video || "";
+  busy = true;
+  sendButton.disabled = true;
+  promptInput.value = "";
+  promptInput.style.height = "42px";
 
-  win.document.write(`
-    <!DOCTYPE html>
-    <html lang="fr">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1">
-      <title>${safeTitle}</title>
-      <style>
-        body {
-          margin: 0;
-          background: #050505;
-          color: white;
-          font-family: Arial;
-          min-height: 100vh;
-          display: flex;
-          flex-direction: column;
-        }
-        header { padding: 20px; }
-        button {
-          background: #292929;
-          color: white;
-          padding: 12px 18px;
-          border: 0;
-          border-radius: 8px;
-        }
-        main {
-          flex: 1;
-          display: grid;
-          place-items: center;
-          padding: 15px;
-        }
-        video {
-          width: 100%;
-          max-width: 1100px;
-          max-height: 75vh;
-          background: black;
-        }
-        .message {
-          max-width: 450px;
-          text-align: center;
-          line-height: 1.6;
-          color: #bbb;
-        }
-      </style>
-    </head>
-    <body>
-      <header>
-        <button onclick="window.close()">← Retour</button>
-        <h2>${safeTitle}</h2>
-      </header>
-      <main>
-        ${
-          video
-            ? `<video controls autoplay playsinline>
-                 <source src="${video}" type="video/mp4">
-               </video>`
-            : `<div class="message">
-                 <h2>${safeTitle}</h2>
-                 <p>Aucune vidéo autorisée n'est encore reliée à ce titre.</p>
-               </div>`
-        }
-      </main>
-    </body>
-    </html>
-  `);
+  chat.messages.push({
+    role: "user",
+    content: text
+  });
 
-  win.document.close();
+  if (chat.messages.length === 1) {
+    chat.title = text.slice(0, 35);
+    renderHistory();
+  }
+
+  welcome.style.display = "none";
+  addMessage("user", text);
+
+  const responseElement = addMessage("assistant", "ORLON réfléchit...");
+
+  scrollBottom();
+
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        messages: chat.messages.slice(-20)
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "Erreur du serveur.");
+    }
+
+    if (!data.reply) {
+      throw new Error("Le modèle n'a pas fourni de réponse.");
+    }
+
+    responseElement.textContent = data.reply;
+
+    chat.messages.push({
+      role: "assistant",
+      content: data.reply
+    });
+
+    save();
+
+  } catch (error) {
+    responseElement.textContent =
+      "Une erreur est survenue : " + error.message;
+    responseElement.classList.add("error");
+  }
+
+  busy = false;
+  sendButton.disabled = false;
+  promptInput.focus();
+  scrollBottom();
 }
 
-function openSettings() {
-  document.getElementById("settings").showModal();
-}
+sendButton.addEventListener("click", sendMessage);
 
-function closeSettings() {
-  document.getElementById("settings").close();
-}
+promptInput.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
 
-function toggleTheme() {
-  dark = !dark;
-  document.body.classList.toggle("dark", dark);
+promptInput.addEventListener("input", () => {
+  promptInput.style.height = "42px";
+  promptInput.style.height =
+    Math.min(promptInput.scrollHeight, 150) + "px";
+});
+
+document.getElementById("newChat").addEventListener("click", () => {
+  newChat();
+  document.getElementById("sidebar").classList.remove("open");
+});
+
+document.getElementById("menuButton").addEventListener("click", () => {
+  document.getElementById("sidebar").classList.add("open");
+});
+
+document.getElementById("closeMenu").addEventListener("click", () => {
+  document.getElementById("sidebar").classList.remove("open");
+});
+
+document.querySelectorAll("[data-prompt]").forEach(button => {
+  button.addEventListener("click", () => {
+    promptInput.value = button.dataset.prompt;
+    sendMessage();
+  });
+});
+
+renderHistory();
+
+if (conversations.length > 0) {
+  currentId = conversations[0].id;
+  renderMessages();
+} else {
+  welcome.style.display = "block";
 }
