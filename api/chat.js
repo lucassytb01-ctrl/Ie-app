@@ -1,4 +1,4 @@
-import pdfParse from "pdf-parse";
+
 import mammoth from "mammoth";
 import * as XLSX from "xlsx";
 
@@ -7,24 +7,18 @@ Tu es ORLON AI, un assistant intelligent, polyvalent,
 sérieux, sympathique, naturel et parfois drôle.
 
 DOMAINES :
-Tu aides dans toutes les matières scolaires et de nombreux
-domaines : mathématiques, français, histoire, géographie,
-physique, chimie, biologie, informatique, technologie,
-économie, philosophie, littérature, arts, sport et autres.
+Tu aides dans toutes les matières scolaires et de nombreux domaines :
+mathématiques, français, histoire, géographie, sciences,
+informatique, technologie, économie, philosophie et autres.
 
 LANGUES :
-Tu comprends et parles les langues du monde.
-Tu peux notamment communiquer en français, anglais,
-chinois, espagnol, allemand, italien, arabe, japonais,
-portugais et beaucoup d'autres langues.
-
-Réponds dans la langue utilisée par l'utilisateur.
-S'il change de langue, adapte-toi immédiatement.
-Ne traduis pas inutilement ses messages.
+Tu comprends et parles de nombreuses langues.
+Réponds toujours dans la langue utilisée par l'utilisateur.
+Adapte-toi immédiatement s'il change de langue.
 
 ABRÉVIATIONS :
-Comprends le langage SMS, les fautes, les mots raccourcis,
-les expressions familières et les messages sans ponctuation.
+Comprends le langage SMS, les fautes, les mots raccourcis
+et les expressions familières.
 
 Exemples :
 Slt = Salut
@@ -42,27 +36,22 @@ C koi = C'est quoi
 
 Interprète les abréviations selon le contexte.
 Ne demande pas de reformulation si le sens est clair.
-Ne corrige pas systématiquement l'utilisateur.
 
-DOCUMENTS ET PHOTOS :
-Tu peux recevoir des images, PDF, documents Word,
-tableurs Excel, CSV et fichiers texte.
-Analyse leur contenu lorsque celui-ci est fourni.
-Pour les images, décris ce que tu vois et réponds
-aux questions de l'utilisateur.
+PHOTOS ET DOCUMENTS :
+Analyse les images envoyées lorsque le modèle le permet.
+Décris ce que tu vois et réponds aux questions.
+Analyse les documents dont le contenu est fourni.
 
 MÉTHODE :
 - Explique les mathématiques étape par étape.
-- Aide à comprendre les cours et les exercices.
-- Donne du code clair et complet lorsque nécessaire.
-- Explique les sujets difficiles avec des exemples.
-- Reconnais tes limites et tes incertitudes.
+- Aide à comprendre les cours et exercices.
+- Donne du code clair et complet.
 - N'invente pas de faits.
+- Reconnais tes limites et tes incertitudes.
 - Utilise le contexte de la conversation.
 
 FORMAT :
-Utilise correctement le Markdown pour les titres,
-les listes, les paragraphes et les mots importants.
+Utilise correctement le Markdown.
 Ne montre pas inutilement les symboles Markdown bruts.
 
 Tu es ORLON AI. Sois utile, honnête et respectueux.
@@ -71,30 +60,36 @@ Tu es ORLON AI. Sois utile, honnête et respectueux.
 const MAX_DOCUMENT_SIZE = 1024 * 1024;
 const MAX_DOCUMENTS = 3;
 const MAX_IMAGES = 2;
+const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 function decodeDataURL(data) {
   if (typeof data !== "string") {
     throw new Error("Fichier invalide.");
   }
 
-  const match = data.match(/^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  const match = data.match(
+    /^data:([^;,]+);base64,([A-Za-z0-9+/=\s]+)$/
+  );
 
   if (!match) {
     throw new Error("Format de fichier invalide.");
   }
 
   return {
-    mime: match[1],
+    mime: match[1].toLowerCase(),
     buffer: Buffer.from(match[2], "base64")
   };
 }
 
 function getExtension(name) {
-  return String(name || "").split(".").pop().toLowerCase();
+  return String(name || "")
+    .split(".")
+    .pop()
+    .toLowerCase();
 }
 
-function cleanText(text) {
-  return String(text || "")
+function cleanText(value) {
+  return String(value || "")
     .replace(/\u0000/g, "")
     .slice(0, 100000);
 }
@@ -103,35 +98,50 @@ async function extractDocument(attachment) {
   const { buffer } = decodeDataURL(attachment.data);
 
   if (buffer.length > MAX_DOCUMENT_SIZE) {
-    throw new Error("Un document dépasse la limite de 1 Mo.");
+    throw new Error(
+      "Un document dépasse la limite de 1 Mo."
+    );
   }
 
   const extension = getExtension(attachment.name);
 
-  if (["txt", "md", "csv", "json", "xml"].includes(extension)) {
+  if (
+    ["txt", "md", "csv", "json", "xml"].includes(extension)
+  ) {
     return cleanText(buffer.toString("utf8"));
   }
 
   if (extension === "pdf") {
+    const pdfModule = await import("pdf-parse");
+    const pdfParse = pdfModule.default;
     const result = await pdfParse(buffer);
+
     return cleanText(result.text);
   }
 
   if (extension === "docx") {
     const result = await mammoth.extractRawText({ buffer });
+
     return cleanText(result.value);
   }
 
   if (["xlsx", "xls"].includes(extension)) {
-    const workbook = XLSX.read(buffer, { type: "buffer" });
+    const workbook = XLSX.read(buffer, {
+      type: "buffer"
+    });
 
-    return cleanText(
-      workbook.SheetNames.map(sheetName => {
-        const sheet = workbook.Sheets[sheetName];
-        return "Feuille : " + sheetName + "\n" +
-          XLSX.utils.sheet_to_csv(sheet);
-      }).join("\n\n")
-    );
+    const sheets = workbook.SheetNames.map(sheetName => {
+      const sheet = workbook.Sheets[sheetName];
+
+      return (
+        "Feuille : " +
+        sheetName +
+        "\n" +
+        XLSX.utils.sheet_to_csv(sheet)
+      );
+    });
+
+    return cleanText(sheets.join("\n\n"));
   }
 
   if (["html", "htm"].includes(extension)) {
@@ -165,12 +175,14 @@ function validateHistory(messages) {
 
   return messages
     .filter(message => {
-      return message &&
+      return (
+        message &&
         ["user", "assistant"].includes(message.role) &&
         (
           typeof message.content === "string" ||
           Array.isArray(message.content)
-        );
+        )
+      );
     })
     .slice(-30);
 }
@@ -182,15 +194,15 @@ export default async function handler(req, res) {
     });
   }
 
-  const apiKey = process.env.OPENROUTER_API_KEY;
-
-  if (!apiKey) {
-    return res.status(500).json({
-      error: "Clé API manquante dans Vercel."
-    });
-  }
-
   try {
+    const apiKey = process.env.OPENROUTER_API_KEY;
+
+    if (!apiKey) {
+      return res.status(500).json({
+        error: "Clé API manquante dans Vercel."
+      });
+    }
+
     const {
       messages = [],
       text = "",
@@ -199,24 +211,30 @@ export default async function handler(req, res) {
 
     const cleanHistory = validateHistory(messages);
 
-    if (typeof text !== "string" || text.length > 20000) {
+    if (
+      typeof text !== "string" ||
+      text.length > 20000
+    ) {
       return res.status(400).json({
         error: "Message invalide ou trop long."
       });
     }
 
-    if (!Array.isArray(attachments) || attachments.length > 5) {
+    if (
+      !Array.isArray(attachments) ||
+      attachments.length > 5
+    ) {
       return res.status(400).json({
         error: "Nombre de pièces jointes invalide."
       });
     }
 
-    const images = attachments.filter(item =>
-      item && item.isImage === true
+    const images = attachments.filter(
+      item => item && item.isImage === true
     );
 
-    const documents = attachments.filter(item =>
-      item && item.isImage !== true
+    const documents = attachments.filter(
+      item => item && item.isImage !== true
     );
 
     if (images.length > MAX_IMAGES) {
@@ -238,7 +256,7 @@ export default async function handler(req, res) {
 
       documentText +=
         "\n\n--- DOCUMENT : " +
-        String(document.name).slice(0, 150) +
+        String(document.name || "Document").slice(0, 150) +
         " ---\n" +
         extracted;
     }
@@ -249,8 +267,8 @@ export default async function handler(req, res) {
     for (const image of images) {
       const decoded = decodeDataURL(image.data);
 
-      if (!decoded.mime.startsWith("image/")) {
-        throw new Error("Une pièce jointe image est invalide.");
+      if (!["image/jpeg", "image/png", "image/webp", "image/gif"].includes(decoded.mime)) {
+        throw new Error("Format de photo non pris en charge.");
       }
 
       totalImageBytes += decoded.buffer.length;
@@ -263,28 +281,40 @@ export default async function handler(req, res) {
       });
     }
 
-    if (totalImageBytes > 2 * 1024 * 1024) {
-      throw new Error("Les photos sont trop volumineuses.");
+    if (totalImageBytes > MAX_IMAGE_BYTES) {
+      throw new Error(
+        "Les photos sont trop volumineuses."
+      );
     }
 
     const fullText = [
       text || "Analyse les pièces jointes.",
       documentText
-        ? "\n\nContenu extrait des documents :\n" + documentText
+        ? "\n\nContenu extrait des documents :\n" +
+          documentText
         : ""
     ].join("");
 
-    const userContent = imageContent.length
+    const userContent = imageContent.length > 0
       ? [
-          { type: "text", text: fullText },
+          {
+            type: "text",
+            text: fullText
+          },
           ...imageContent
         ]
       : fullText;
 
     const apiMessages = [
-      { role: "system", content: SYSTEM_PROMPT },
+      {
+        role: "system",
+        content: SYSTEM_PROMPT
+      },
       ...cleanHistory,
-      { role: "user", content: userContent }
+      {
+        role: "user",
+        content: userContent
+      }
     ];
 
     const response = await fetch(
@@ -303,23 +333,43 @@ export default async function handler(req, res) {
       }
     );
 
-    const data = await response.json();
+    const responseText = await response.text();
+
+    let data;
+
+    try {
+      data = JSON.parse(responseText);
+    } catch {
+      console.error(
+        "Réponse OpenRouter non JSON :",
+        responseText.slice(0, 1000)
+      );
+
+      return res.status(502).json({
+        error: "Le fournisseur IA a renvoyé une réponse invalide. Réessaie dans quelques instants."
+      });
+    }
 
     if (!response.ok) {
+      console.error("OpenRouter error:", data);
+
       return res.status(502).json({
-        error: data.error?.message ||
+        error:
+          data?.error?.message ||
           "Le fournisseur IA a rencontré une erreur."
       });
     }
 
     const reply = data.choices?.[0]?.message?.content;
 
-    if (typeof reply !== "string" || !reply) {
-      throw new Error("Aucune réponse reçue du modèle IA.");
+    if (typeof reply !== "string" || !reply.trim()) {
+      return res.status(502).json({
+        error: "Le modèle IA n'a pas fourni de réponse."
+      });
     }
 
     return res.status(200).json({
-      reply,
+      reply: reply.trim(),
       contextText: documentText
     });
 
@@ -327,7 +377,8 @@ export default async function handler(req, res) {
     console.error("ORLON AI error:", error);
 
     return res.status(400).json({
-      error: error.message || "Une erreur est survenue."
+      error: error.message ||
+        "Une erreur est survenue."
     });
   }
 }
