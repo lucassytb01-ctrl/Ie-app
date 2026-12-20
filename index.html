@@ -1,82 +1,116 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#10111b">
+  <meta name="theme-color" content="#ffffff">
   <title>ORLON AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <aside class="sidebar" id="sidebar">
+  <header class="topbar">
+    <button id="menuBtn" class="icon-btn" aria-label="Menu">☰</button>
+
     <div class="brand">
-      <div class="brand-icon">O</div>
-      <span>ORLON <b>AI</b></span>
-      <button class="close-menu" id="closeMenu">×</button>
+      <div class="logo">O</div>
+      <span>ORLON AI</span>
     </div>
 
-    <button class="new-chat" id="newChat">＋ Nouvelle conversation</button>
+    <button id="newChatTop" class="icon-btn" aria-label="Nouvelle conversation">＋</button>
+  </header>
 
-    <p class="side-label">HISTORIQUE</p>
-    <div id="history" class="history"></div>
+  <div id="overlay" class="overlay"></div>
+
+  <aside id="sidebar" class="sidebar">
+    <button id="newChat" class="new-chat">＋ Nouvelle conversation</button>
+
+    <div class="side-title">ORLON AI</div>
+    <p class="side-info">Ton assistant intelligent</p>
 
     <div class="side-bottom">
-      <div class="user-avatar">O</div>
-      <div>
-        <b>Utilisateur</b>
-        <small>ORLON AI</small>
-      </div>
+      Version v.0.0.03
     </div>
   </aside>
 
   <main class="main">
-    <header class="topbar">
-      <button class="menu-button" id="menuButton">☰</button>
-      <div class="mobile-brand">ORLON <b>AI</b></div>
-      <div class="model-status">
-        <span class="online-dot"></span>
-        Modèle automatique
+
+    <section id="welcome" class="welcome">
+      <div class="welcome-logo">O</div>
+
+      <h1>Bonjour !</h1>
+      <h2>Que veux-tu faire aujourd'hui ?</h2>
+
+      <p>Discute, apprends, crée et découvre avec ORLON AI.</p>
+
+      <div class="suggestions">
+        <button data-prompt="Explique-moi les mathématiques.">📐 Mathématiques</button>
+        <button data-prompt="Apprends-moi quelque chose sur l'histoire.">📚 Histoire</button>
+        <button data-prompt="Aide-moi à apprendre une nouvelle langue.">🌍 Langues</button>
+        <button data-prompt="Aide-moi à programmer un site web.">💻 Technologie</button>
       </div>
-    </header>
-
-    <section class="conversation" id="conversation">
-      <div class="welcome" id="welcome">
-        <div class="orb">✦</div>
-        <h1>Bonjour, je suis <span>ORLON.</span></h1>
-        <p>Ton intelligence artificielle personnelle.<br>
-        Que pouvons-nous accomplir aujourd'hui ?</p>
-
-        <div class="suggestions">
-          <button data-prompt="Explique-moi comment fonctionne l'intelligence artificielle.">
-            ✨ Découvrir l'IA
-          </button>
-          <button data-prompt="Donne-moi une idée de projet innovant.">
-            💡 Trouver une idée
-          </button>
-          <button data-prompt="Aide-moi à créer un site web.">
-            💻 Créer un site
-          </button>
-          <button data-prompt="Apprends-moi quelque chose d'intéressant.">
-            🧠 Apprendre
-          </button>
-        </div>
-      </div>
-
-      <div class="messages" id="messages"></div>
     </section>
 
-    <footer class="composer-area">
+    <section id="chat" class="chat"></section>
+
+    <div class="composer-area">
+
+      <div id="attachmentPreview" class="attachment-preview"></div>
+
       <div class="composer">
-        <textarea id="prompt" rows="1"
-          placeholder="Écris ton message à ORLON..."></textarea>
-        <button id="sendButton" aria-label="Envoyer">↑</button>
+
+        <button id="plusBtn" class="plus-btn" aria-label="Ajouter un fichier">＋</button>
+
+        <textarea
+          id="message"
+          rows="1"
+          placeholder="Écris ton message à ORLON AI..."
+        ></textarea>
+
+        <button id="sendBtn" class="send-btn" aria-label="Envoyer">➤</button>
+
       </div>
-      <p class="disclaimer">
-        ORLON AI peut parfois se tromper. Vérifie les informations importantes.
-      </p>
+
+      <div id="attachMenu" class="attach-menu hidden">
+        <button id="choosePhotos">
+          <span>▧</span>
+          <div>
+            <strong>Photos</strong>
+            <small>Maximum 2 photos</small>
+          </div>
+        </button>
+
+        <button id="chooseFiles">
+          <span>📎</span>
+          <div>
+            <strong>Fichiers</strong>
+            <small>PDF, Word, Excel, TXT...</small>
+          </div>
+        </button>
+      </div>
+
+      <input
+        id="photoInput"
+        type="file"
+        accept="image/*"
+        multiple
+        hidden
+      >
+
+      <input
+        id="fileInput"
+        type="file"
+        accept=".pdf,.docx,.xlsx,.xls,.csv,.txt,.md,.json,.html,.htm,.xml,.rtf"
+        multiple
+        hidden
+      >
+
+    </div>
+
+    <footer>
+      ORLON AI peut toujours se tromper. Donc fais attention.
     </footer>
+
   </main>
 
   <script src="script.js"></script>
