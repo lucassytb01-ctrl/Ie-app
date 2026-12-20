@@ -1,357 +1,381 @@
-const messageInput = document.getElementById("message");
-const sendBtn = document.getElementById("sendBtn");
-const chat = document.getElementById("chat");
-const welcome = document.getElementById("welcome");
-const sidebar = document.getElementById("sidebar");
-const overlay = document.getElementById("overlay");
 
-const plusBtn = document.getElementById("plusBtn");
-const attachMenu = document.getElementById("attachMenu");
-const photoInput = document.getElementById("photoInput");
-const fileInput = document.getElementById("fileInput");
-const attachmentPreview = document.getElementById("attachmentPreview");
+const $ = id => document.getElementById(id);
 
-let history = [];
-let attachments = [];
-let busy = false;
-
-const MAX_PHOTOS = 2;
-const MAX_DOCUMENTS = 3;
-const MAX_FILE_SIZE = 1024 * 1024;
-
-function closeMenu() {
-  sidebar.classList.remove("open");
-  overlay.classList.remove("show");
+let conversations = [];
+try {
+  conversations = JSON.parse(localStorage.getItem("orlon_chats") || "[]");
+  if (!Array.isArray(conversations)) conversations = [];
+} catch {
+  conversations = [];
 }
 
-document.getElementById("menuBtn").onclick = () => {
-  sidebar.classList.toggle("open");
-  overlay.classList.toggle("show");
-};
+let currentId = null;
+let studentEnabled = false;
+let webEnabled = false;
+let sending = false;
+let recognition = null;
 
-overlay.onclick = closeMenu;
+function save() {
+  localStorage.setItem("orlon_chats", JSON.stringify(conversations));
+}
 
-document.getElementById("newChat").onclick = newChat;
-document.getElementById("newChatTop").onclick = newChat;
+function currentChat() {
+  return conversations.find(c => c.id === currentId);
+}
 
 function newChat() {
-  history = [];
-  attachments = [];
-  chat.innerHTML = "";
-  welcome.style.display = "block";
-  messageInput.value = "";
-  attachMenu.classList.add("hidden");
-  closeMenu();
-  renderAttachments();
+  const chat = {
+    id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+    title: "Nouvelle conversation",
+    messages: []
+  };
+  conversations.unshift(chat);
+  currentId = chat.id;
+  save();
+  renderHistory();
+  renderMessages();
+  closeSidebar();
+  $("messageInput").focus();
 }
 
-plusBtn.onclick = () => {
-  attachMenu.classList.toggle("hidden");
-};
-
-document.getElementById("choosePhotos").onclick = () => {
-  attachMenu.classList.add("hidden");
-  photoInput.click();
-};
-
-document.getElementById("chooseFiles").onclick = () => {
-  attachMenu.classList.add("hidden");
-  fileInput.click();
-};
-
-function fileToDataURL(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error("Lecture du fichier impossible."));
-
-    reader.readAsDataURL(file);
-  });
+function deleteChat(id) {
+  conversations = conversations.filter(c => c.id !== id);
+  if (currentId === id) currentId = conversations[0]?.id || null;
+  if (!currentId) newChat();
+  save();
+  renderHistory();
+  renderMessages();
 }
 
-async function compressImage(file) {
-  const image = new Image();
-  const url = URL.createObjectURL(file);
+function renderHistory() {
+  const list = $("historyList");
+  list.replaceChildren();
 
-  try {
-    await new Promise((resolve, reject) => {
-      image.onload = resolve;
-      image.onerror = reject;
-      image.src = url;
-    });
+  conversations.forEach(chat => {
+    const row = document.createElement("div");
+    row.className = "history-item" + (chat.id === currentId ? " active" : "");
 
-    const maxSide = 1200;
-    const scale = Math.min(
-      1,
-      maxSide / Math.max(image.width, image.height)
-    );
-
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(image.width * scale);
-    canvas.height = Math.round(image.height * scale);
-
-    const context = canvas.getContext("2d");
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-
-    return canvas.toDataURL("image/jpeg", 0.72);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-photoInput.addEventListener("change", async () => {
-  const files = Array.from(photoInput.files || []);
-  photoInput.value = "";
-
-  const existing = attachments.filter(item => item.isImage).length;
-
-  if (existing + files.length > MAX_PHOTOS) {
-    alert("Tu peux importer 2 photos maximum par message.");
-    return;
-  }
-
-  for (const file of files) {
-    if (!file.type.startsWith("image/")) continue;
-
-    try {
-      const data = await compressImage(file);
-
-      attachments.push({
-        name: file.name,
-        type: "image/jpeg",
-        data,
-        isImage: true
-      });
-    } catch {
-      alert("Impossible de lire la photo " + file.name);
-    }
-  }
-
-  renderAttachments();
-});
-
-fileInput.addEventListener("change", async () => {
-  const files = Array.from(fileInput.files || []);
-  fileInput.value = "";
-
-  const existing = attachments.filter(item => !item.isImage).length;
-
-  if (existing + files.length > MAX_DOCUMENTS) {
-    alert("Tu peux importer 3 documents maximum par message.");
-    return;
-  }
-
-  for (const file of files) {
-    if (file.type.startsWith("image/")) {
-      alert("Pour les photos, utilise le bouton Photos.");
-      continue;
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      alert(file.name + " dépasse la limite de 1 Mo.");
-      continue;
-    }
-
-    try {
-      const data = await fileToDataURL(file);
-
-      attachments.push({
-        name: file.name,
-        type: file.type || "application/octet-stream",
-        data,
-        isImage: false
-      });
-    } catch {
-      alert("Impossible de lire " + file.name);
-    }
-  }
-
-  renderAttachments();
-});
-
-function renderAttachments() {
-  attachmentPreview.innerHTML = "";
-
-  attachments.forEach((item, index) => {
-    const chip = document.createElement("div");
-    chip.className = "attachment-chip";
-
-    const name = document.createElement("span");
-    name.textContent = (item.isImage ? "🖼️ " : "📎 ") + item.name;
-
-    const remove = document.createElement("button");
-    remove.textContent = "×";
-    remove.setAttribute("aria-label", "Retirer le fichier");
-
-    remove.onclick = () => {
-      attachments.splice(index, 1);
-      renderAttachments();
+    const title = document.createElement("button");
+    title.className = "history-title";
+    title.textContent = "▤ " + chat.title;
+    title.onclick = () => {
+      currentId = chat.id;
+      renderHistory();
+      renderMessages();
+      closeSidebar();
     };
 
-    chip.append(name, remove);
-    attachmentPreview.appendChild(chip);
+    const del = document.createElement("button");
+    del.className = "delete-chat";
+    del.textContent = "×";
+    del.title = "Supprimer";
+    del.onclick = () => deleteChat(chat.id);
+
+    row.append(title, del);
+    list.append(row);
   });
 }
 
-function escapeHTML(text) {
-  return text.replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;",
+    '"':"&quot;", "'":"&#39;"
+  })[c]);
 }
 
 function formatMarkdown(text) {
-  let safe = escapeHTML(text);
+  let s = escapeHTML(text);
   const blocks = [];
 
-  safe = safe.replace(/```([\s\S]*?)```/g, (_, code) => {
-    const token = `BLOCKTOKEN${blocks.length}END`;
-    blocks.push("<pre><code>" + code + "</code></pre>");
-    return token;
+  s = s.replace(/```([\s\S]*?)```/g, (_, code) => {
+    blocks.push("<pre><code>" + code.trim() + "</code></pre>");
+    return "%%CODE" + (blocks.length - 1) + "%%";
   });
 
-  safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
-  safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-  safe = safe.replace(/\*(.*?)\*/g, "<em>$1</em>");
-  safe = safe.replace(/^### (.*)$/gm, "<h3>$1</h3>");
-  safe = safe.replace(/^## (.*)$/gm, "<h2>$1</h2>");
-  safe = safe.replace(/^# (.*)$/gm, "<h1>$1</h1>");
-  safe = safe.replace(/^- (.*)$/gm, "• $1");
-  safe = safe.replace(/\n/g, "<br>");
+  s = s.replace(/`([^`]+)`/g, "<code>$1</code>");
+  s = s.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+  s = s.replace(/\*(.*?)\*/g, "<em>$1</em>");
+  s = s.replace(/^### (.*)$/gm, "<h3>$1</h3>");
+  s = s.replace(/^## (.*)$/gm, "<h2>$1</h2>");
+  s = s.replace(/^# (.*)$/gm, "<h1>$1</h1>");
+  s = s.replace(/^\- (.*)$/gm, "• $1");
+  s = s.replace(/\n/g, "<br>");
 
-  blocks.forEach((block, index) => {
-    safe = safe.replace(`BLOCKTOKEN${index}END`, block);
-  });
-
-  return safe;
+  return s.replace(/%%CODE(\d+)%%/g, (_, i) => blocks[Number(i)]);
 }
 
-function addMessage(role, text, images = []) {
-  const div = document.createElement("div");
-  div.className = "message " + role;
+function addMessage(role, content) {
+  const chat = currentChat();
+  if (!chat) return;
 
-  if (role === "assistant") {
-    div.innerHTML = formatMarkdown(text);
-  } else {
-    const content = document.createElement("div");
-    content.textContent = text || "Pièces jointes";
-    div.appendChild(content);
+  chat.messages.push({ role, content });
 
-    images.forEach(image => {
-      const img = document.createElement("img");
-      img.src = image.data;
-      img.alt = image.name;
-      div.appendChild(img);
-    });
+  if (role === "user" && chat.title === "Nouvelle conversation") {
+    chat.title = content.slice(0, 38);
   }
 
-  chat.appendChild(div);
-  div.scrollIntoView({ behavior: "smooth", block: "end" });
-
-  return div;
+  save();
+  renderHistory();
+  renderMessages();
 }
 
-async function sendMessage() {
-  const text = messageInput.value.trim();
+function renderMessages() {
+  const chat = currentChat();
+  const messages = $("messages");
+  messages.replaceChildren();
 
-  if ((!text && attachments.length === 0) || busy) return;
+  if (!chat || chat.messages.length === 0) {
+    $("welcome").hidden = false;
+    return;
+  }
 
-  busy = true;
-  sendBtn.disabled = true;
-  plusBtn.disabled = true;
+  $("welcome").hidden = true;
 
-  welcome.style.display = "none";
+  chat.messages.forEach(message => {
+    const item = document.createElement("article");
+    item.className = "message " + message.role;
 
-  const currentAttachments = [...attachments];
-  attachments = [];
-  renderAttachments();
+    const content = document.createElement("div");
+    content.className = "message-content";
+    content.innerHTML = formatMarkdown(message.content);
+    item.append(content);
 
-  const images = currentAttachments.filter(item => item.isImage);
-  const documents = currentAttachments.filter(item => !item.isImage);
+    if (message.role === "assistant") {
+      const tools = document.createElement("div");
+      tools.className = "message-tools";
 
-  const visibleText = text || "Analyse les pièces jointes.";
-  addMessage("user", visibleText, images);
+      const copy = document.createElement("button");
+      copy.textContent = "Copier";
+      copy.onclick = async () => {
+        try {
+          await navigator.clipboard.writeText(message.content);
+          copy.textContent = "Copié ✓";
+          setTimeout(() => copy.textContent = "Copier", 1500);
+        } catch {
+          alert("La copie n'est pas disponible.");
+        }
+      };
 
-  messageInput.value = "";
+      const listen = document.createElement("button");
+      listen.textContent = "🔊 Écouter";
+      listen.onclick = () => speak(message.content);
 
-  const loading = addMessage("assistant", "ORLON AI réfléchit...");
+      tools.append(copy, listen);
+      item.append(tools);
+    }
+
+    messages.append(item);
+  });
+
+  $("chatArea").scrollTop = $("chatArea").scrollHeight;
+}
+
+function closeSidebar() {
+  $("sidebar").classList.remove("open");
+  $("overlay").classList.remove("show");
+}
+
+function showModal(id) {
+  $(id).classList.remove("hidden");
+}
+
+function closeModals() {
+  $("settingsModal").classList.add("hidden");
+  $("plusModal").classList.add("hidden");
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) {
+    alert("La lecture vocale n'est pas disponible sur cet appareil.");
+    return;
+  }
+
+  speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "fr-FR";
+  speechSynthesis.speak(utterance);
+}
+
+function startVoiceInput() {
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    alert("La dictée vocale n'est pas prise en charge par ce navigateur. Essaie Chrome.");
+    return;
+  }
+
+  if (recognition) {
+    recognition.stop();
+    recognition = null;
+    return;
+  }
+
+  recognition = new SpeechRecognition();
+  recognition.lang = "fr-FR";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+
+  $("voiceButton").textContent = "⏹";
+
+  recognition.onresult = event => {
+    let transcript = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      transcript += event.results[i][0].transcript;
+    }
+    $("messageInput").value = transcript;
+    $("messageInput").dispatchEvent(new Event("input"));
+  };
+
+  recognition.onerror = () => {
+    alert("Impossible de reconnaître ta voix. Vérifie l'autorisation du micro.");
+  };
+
+  recognition.onend = () => {
+    recognition = null;
+    $("voiceButton").textContent = "🎙";
+  };
+
+  recognition.start();
+}
+
+async function sendMessage(text) {
+  if (sending || !text.trim()) return;
+  if (!currentChat()) newChat();
+
+  sending = true;
+  $("sendButton").disabled = true;
+
+  const chat = currentChat();
+  addMessage("user", text);
+
+  const history = chat.messages.slice(0, -1).slice(-20);
+
+  const loading = document.createElement("div");
+  loading.className = "message assistant";
+  loading.textContent = "ORLON AI réfléchit...";
+  $("messages").append(loading);
+  $("welcome").hidden = true;
 
   try {
     const response = await fetch("/api/chat", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         messages: history,
-        text: visibleText,
-        attachments: currentAttachments
+        text,
+        studentMode: studentEnabled,
+        webSearch: webEnabled
       })
     });
 
-    const data = await response.json();
+    const raw = await response.text();
+    let data;
+
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error(
+        "Le serveur a renvoyé une réponse invalide. Vérifie le déploiement Vercel."
+      );
+    }
 
     if (!response.ok) {
-      throw new Error(data.error || "Erreur de connexion.");
+      throw new Error(data.error || "Erreur du serveur.");
+    }
+
+    if (typeof data.reply !== "string" || !data.reply.trim()) {
+      throw new Error("ORLON AI n'a pas reçu de réponse.");
     }
 
     loading.remove();
-
-    const answer = data.reply || "Je n'ai pas réussi à répondre.";
-
-    const contextText = [
-      visibleText,
-      data.contextText || ""
-    ].filter(Boolean).join("\n\n");
-
-    const userContent = images.length
-      ? [
-          { type: "text", text: contextText },
-          ...images.map(image => ({
-            type: "image_url",
-            image_url: { url: image.data }
-          }))
-        ]
-      : contextText;
-
-    history.push({
-      role: "user",
-      content: userContent
-    });
-
-    history.push({
-      role: "assistant",
-      content: answer
-    });
-
-    addMessage("assistant", answer);
+    addMessage("assistant", data.reply);
 
   } catch (error) {
-    loading.textContent = "Erreur : " + error.message;
+    loading.remove();
+    addMessage("assistant", "Désolé, une erreur est survenue : " + error.message);
   } finally {
-    busy = false;
-    sendBtn.disabled = false;
-    plusBtn.disabled = false;
-    messageInput.focus();
+    sending = false;
+    $("sendButton").disabled = false;
+    $("messageInput").focus();
   }
 }
 
-sendBtn.addEventListener("click", sendMessage);
+$("chatForm").addEventListener("submit", event => {
+  event.preventDefault();
+  const input = $("messageInput");
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  input.style.height = "auto";
+  sendMessage(text);
+});
 
-messageInput.addEventListener("keydown", event => {
+$("messageInput").addEventListener("input", event => {
+  event.target.style.height = "auto";
+  event.target.style.height = Math.min(event.target.scrollHeight, 150) + "px";
+});
+
+$("messageInput").addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
-    sendMessage();
+    $("chatForm").requestSubmit();
   }
 });
 
 document.querySelectorAll("[data-prompt]").forEach(button => {
-  button.addEventListener("click", () => {
-    messageInput.value = button.dataset.prompt;
-    sendMessage();
-  });
+  button.addEventListener("click", () => sendMessage(button.dataset.prompt));
 });
+
+$("newChat").onclick = newChat;
+$("openSidebar").onclick = () => {
+  $("sidebar").classList.add("open");
+  $("overlay").classList.add("show");
+};
+$("closeSidebar").onclick = closeSidebar;
+$("overlay").onclick = closeSidebar;
+
+$("studentMode").onclick = () => {
+  studentEnabled = !studentEnabled;
+  $("studentMode").classList.toggle("active", studentEnabled);
+  $("studentMode").textContent =
+    "🎓 Mode étudiant : " + (studentEnabled ? "ON" : "OFF");
+};
+
+$("webMode").onclick = () => {
+  webEnabled = !webEnabled;
+  $("webMode").classList.toggle("active", webEnabled);
+  $("webMode").textContent =
+    "🌐 Recherche : " + (webEnabled ? "ON" : "OFF");
+};
+
+$("voiceButton").onclick = startVoiceInput;
+
+$("settingsButton").onclick = () => showModal("settingsModal");
+$("topSettings").onclick = () => showModal("settingsModal");
+$("plusButton").onclick = () => showModal("plusModal");
+
+document.querySelectorAll(".close-modal").forEach(button => {
+  button.onclick = closeModals;
+});
+
+$("saveSettings").onclick = () => {
+  const theme = $("themeSelect").value;
+  document.body.classList.toggle("dark", theme === "dark");
+  localStorage.setItem("orlon_theme", theme);
+  localStorage.setItem("orlon_name", $("nameInput").value);
+  closeModals();
+};
+
+const savedTheme = localStorage.getItem("orlon_theme") || "light";
+document.body.classList.toggle("dark", savedTheme === "dark");
+$("themeSelect").value = savedTheme;
+$("nameInput").value = localStorage.getItem("orlon_name") || "";
+
+if (conversations.length) {
+  currentId = conversations[0].id;
+  renderHistory();
+  renderMessages();
+} else {
+  newChat();
+}
