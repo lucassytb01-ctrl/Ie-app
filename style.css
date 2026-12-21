@@ -1,603 +1,482 @@
-* {
-  box-sizing: border-box;
-}
-
-:root {
-  --background: #ffffff;
-  --surface: #ffffff;
-  --soft: #f6f6f6;
-  --text: #171717;
-  --muted: #858585;
-  --border: #e9e9e9;
-  --button: #171717;
-  --button-text: #ffffff;
-}
-
-body.dark {
-  --background: #111111;
-  --surface: #191919;
-  --soft: #242424;
-  --text: #f5f5f5;
-  --muted: #aaaaaa;
-  --border: #333333;
-  --button: #ffffff;
-  --button-text: #111111;
-}
-
-html, body {
-  margin: 0;
-  width: 100%;
-  height: 100%;
-}
-
-body {
-  background: var(--background);
-  color: var(--text);
-  font-family: Arial, Helvetica, sans-serif;
-  overflow: hidden;
-}
-
-button, textarea {
-  font: inherit;
-}
-
-button {
-  cursor: pointer;
-}
-
-.app {
-  display: flex;
-  height: 100dvh;
-  width: 100%;
-}
-
-.sidebar {
-  width: 270px;
-  flex: 0 0 270px;
-  height: 100%;
-  background: var(--soft);
-  border-right: 1px solid var(--border);
-  padding: 22px 15px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  z-index: 20;
-}
-
-.brand {
-  font-size: 20px;
-  font-weight: 800;
-  letter-spacing: -.7px;
-  margin: 5px 8px 27px;
-}
-
-.brand span, .mobile-brand {
-  font-weight: 800;
-}
-
-.new-chat {
-  width: 100%;
-  padding: 13px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  color: var(--text);
-  background: var(--surface);
-  text-align: left;
-  font-weight: 600;
-}
-
-.new-chat:hover, .side-link:hover {
-  background: var(--border);
-}
-
-.side-label {
-  margin: 28px 8px 10px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 1px;
-  color: var(--muted);
-}
-
-.history-list {
-  overflow-y: auto;
-  max-height: calc(100dvh - 260px);
-}
-
-.history-item {
-  display: block;
-  width: 100%;
-  padding: 11px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 13px;
-}
-
-.history-item:hover, .history-item.active {
-  background: var(--surface);
-}
-
-.side-bottom {
-  display: grid;
-  gap: 5px;
-}
-
-.side-link {
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  text-align: left;
-  padding: 13px 10px;
-  border-radius: 9px;
-}
-
-.main {
-  flex: 1;
-  min-width: 0;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--background);
-}
-
-.topbar {
-  height: 62px;
-  flex: 0 0 62px;
-  padding: 0 19px;
-  border-bottom: 1px solid var(--border);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.icon-button {
-  width: 42px;
-  height: 42px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text);
-  font-size: 23px;
-}
-
-.icon-button:hover {
-  background: var(--soft);
-}
-
-.mobile-brand {
-  font-size: 16px;
-  letter-spacing: -.4px;
-}
-
-.chat {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 35px 20px 25px;
-  scroll-behavior: smooth;
-}
-
-.welcome {
-  width: min(100%, 720px);
-  margin: 7vh auto 0;
-  text-align: center;
-}
-
-.welcome-symbol {
-  font-size: 49px;
-  margin-bottom: 16px;
-}
-
-.welcome h1 {
-  font-size: clamp(27px, 5vw, 37px);
-  margin: 0 0 10px;
-  letter-spacing: -1px;
-}
-
-.welcome > p {
-  color: var(--muted);
-  margin: 0 0 32px;
-}
-
-.suggestions {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-}
-
-.suggestions button {
-  min-height: 130px;
-  padding: 17px;
-  border: 1px solid var(--border);
-  border-radius: 15px;
-  background: var(--surface);
-  color: var(--text);
-  text-align: left;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.suggestions button:hover {
-  background: var(--soft);
-  transform: translateY(-2px);
-}
-
-.suggestions button span {
-  font-size: 22px;
-}
-
-.suggestions button strong {
-  font-size: 14px;
-}
-
-.suggestions button small {
-  color: var(--muted);
-  line-height: 1.4;
-}
-
-.messages {
-  width: min(100%, 790px);
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 27px;
-}
-
-.message {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  line-height: 1.7;
-  overflow-wrap: anywhere;
-}
-
-.message.user {
-  align-items: flex-end;
-}
-
-.message-bubble {
-  max-width: 86%;
-  padding: 12px 16px;
-  border-radius: 17px;
-}
-
-.user .message-bubble {
-  background: var(--soft);
-  border: 1px solid var(--border);
-  white-space: pre-wrap;
-}
-
-.assistant .message-bubble {
-  max-width: 100%;
-  padding: 0;
-}
-
-.message-bubble p {
-  margin: 0 0 12px;
-}
-
-.message-bubble p:last-child {
-  margin-bottom: 0;
-}
-
-.message-bubble h1, .message-bubble h2, .message-bubble h3 {
-  line-height: 1.3;
-  margin: 18px 0 8px;
-}
-
-.message-bubble pre {
-  padding: 14px;
-  overflow-x: auto;
-  border-radius: 10px;
-  background: var(--soft);
-}
-
-.message-bubble code {
-  padding: 2px 5px;
-  border-radius: 4px;
-  background: var(--soft);
-}
-
-.message-bubble pre code {
-  padding: 0;
-}
-
-.message-bubble a {
-  color: #2676d2;
-}
-
-.message-tools {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.message-tools button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--muted);
-  border-radius: 8px;
-  padding: 6px 10px;
-  font-size: 12px;
-}
-
-.message-tools button:hover {
-  color: var(--text);
-  background: var(--soft);
-}
-
-.search-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 12px;
-  margin: 2px 0 8px;
-}
-
-.sources {
-  display: grid;
-  gap: 7px;
-  margin-top: 15px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-}
-
-.sources-title {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.source-link {
-  color: #2676d2;
-  text-decoration: none;
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-
-.source-link:hover {
-  text-decoration: underline;
-}
-
-.composer-area {
-  flex: 0 0 auto;
-  padding: 8px 20px 12px;
-  background: var(--background);
-}
-
-.status {
-  width: min(100%, 790px);
-  margin: 0 auto 10px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  color: var(--muted);
-  font-size: 13px;
-  padding: 8px 4px;
-}
-
-/* Important : le statut est vraiment masqué au chargement. */
-.status[hidden] {
-  display: none !important;
-}
-
-.status-globe {
-  font-size: 17px;
-}
-
-.spinner {
-  width: 15px;
-  height: 15px;
-  border: 2px solid var(--border);
-  border-top-color: var(--text);
-  border-radius: 50%;
-  animation: rotate .8s linear infinite;
-  margin-left: auto;
-}
-
-@keyframes rotate {
-  to { transform: rotate(360deg); }
-}
-
-.composer {
-  width: min(100%, 790px);
-  margin: 0 auto;
-  padding: 12px 12px 9px 16px;
-  border: 1px solid var(--border);
-  border-radius: 19px;
-  background: var(--surface);
-  box-shadow: 0 4px 20px rgba(0,0,0,.045);
-}
-
-.composer textarea {
-  display: block;
-  width: 100%;
-  max-height: 160px;
-  resize: none;
-  outline: none;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 15px;
-  line-height: 1.5;
-}
-
-.composer textarea::placeholder {
-  color: var(--muted);
-}
-
-.composer textarea:disabled {
-  opacity: .7;
-}
-
-.composer-bottom {
-  display: flex;
-  justify-content: flex-end;
-  gap: 9px;
-  margin-top: 7px;
-}
-
-.mic-button, .send-button {
-  width: 39px;
-  height: 39px;
-  border: 0;
-  border-radius: 50%;
-}
-
-.mic-button {
-  background: var(--soft);
-  color: var(--text);
-}
-
-.send-button {
-  background: var(--button);
-  color: var(--button-text);
-  font-size: 24px;
-  font-weight: bold;
-}
-
-.send-button:disabled {
-  opacity: .45;
-  cursor: wait;
-}
-
-.disclaimer {
-  margin: 9px 0 0;
-  color: var(--muted);
-  text-align: center;
-  font-size: 11px;
-}
-
-.overlay {
-  display: none;
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,.4);
-  z-index: 15;
-}
-
-.overlay.show {
-  display: block;
-}
-
-.modal {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  padding: 20px;
-  display: grid;
-  place-items: center;
-  background: rgba(0,0,0,.45);
-}
-
-.modal[hidden] {
-  display: none !important;
-}
-
-.modal-card {
-  position: relative;
-  width: min(100%, 390px);
-  padding: 27px;
-  border-radius: 20px;
-  background: var(--surface);
-  color: var(--text);
-}
-
-.close-modal {
-  position: absolute;
-  top: 10px;
-  right: 15px;
-  border: 0;
-  background: transparent;
-  color: var(--text);
-  font-size: 27px;
-}
-
-.modal-card p, .modal-card li {
-  color: var(--muted);
-  line-height: 1.6;
-}
-
-.modal-action {
-  width: 100%;
-  padding: 13px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--soft);
-  color: var(--text);
-}
-
-.plus-symbol {
-  font-size: 35px;
-}
-
-.price {
-  font-size: 30px;
-  font-weight: bold;
-  margin: 20px 0;
-}
-
-.price small {
-  font-size: 13px;
-  font-weight: normal;
-  color: var(--muted);
-}
-
-.coming-soon {
-  border-top: 1px solid var(--border);
-  padding-top: 13px;
-  font-size: 12px;
-  color: var(--muted);
-}
 
-@media (max-width: 720px) {
-  .sidebar {
-    position: fixed;
-    left: -280px;
-    top: 0;
-    bottom: 0;
-    width: 270px;
-    transition: left .2s ease;
+const $ = id => document.getElementById(id);
+
+const chatForm = $("chatForm");
+const messageInput = $("messageInput");
+const messagesEl = $("messages");
+const welcomeEl = $("welcome");
+const statusEl = $("status");
+const statusText = $("statusText");
+const sendBtn = $("sendBtn");
+const historyList = $("historyList");
+const micBtn = $("micBtn");
+const micStatus = $("micStatus");
+
+let conversations = [];
+let currentConversationId = null;
+let isSending = false;
+let recognition = null;
+
+// Vérification HTML
+if (!chatForm || !messageInput || !messagesEl || !sendBtn) {
+  console.error("ORLON AI : élément HTML manquant.");
+} else {
+
+// HISTORIQUE
+try {
+  conversations = JSON.parse(
+    localStorage.getItem("orlon_conversations") || "[]"
+  );
+  if (!Array.isArray(conversations)) conversations = [];
+} catch {
+  conversations = [];
+}
+
+function save() {
+  localStorage.setItem(
+    "orlon_conversations",
+    JSON.stringify(conversations)
+  );
+}
+
+function getConversation() {
+  return conversations.find(c => c.id === currentConversationId);
+}
+
+function createConversation() {
+  const conversation = {
+    id: Date.now().toString(),
+    title: "Nouvelle discussion",
+    messages: []
+  };
+
+  conversations.unshift(conversation);
+  currentConversationId = conversation.id;
+  save();
+
+  return conversation;
+}
+
+// AFFICHAGE
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
+}
+
+function formatMessage(text) {
+  let safe = escapeHTML(text);
+
+  safe = safe.replace(/```([\s\S]*?)```/g, "<pre><code>$1</code></pre>");
+  safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+  safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+  safe = safe.replace(/\*(.*?)\*/g, "<em>$1</em>");
+  safe = safe.replace(/^### (.*)$/gm, "<h3>$1</h3>");
+  safe = safe.replace(/^## (.*)$/gm, "<h2>$1</h2>");
+  safe = safe.replace(/^# (.*)$/gm, "<h1>$1</h1>");
+  safe = safe.replace(/^\s*[-*] (.*)$/gm, "• $1");
+  safe = safe.replace(/\n/g, "<br>");
+
+  return safe;
+}
+
+function displayMessage(message) {
+  const wrapper = document.createElement("article");
+  wrapper.className = "message " + message.role;
+
+  const bubble = document.createElement("div");
+  bubble.className = "message-bubble";
+  bubble.innerHTML = formatMessage(message.content);
+
+  wrapper.appendChild(bubble);
+
+  if (message.role === "assistant") {
+    if (message.searched) {
+      const badge = document.createElement("div");
+      badge.className = "search-badge";
+      badge.textContent = "🌐 Recherche Internet effectuée";
+      wrapper.appendChild(badge);
+    }
+
+    if (Array.isArray(message.sources) && message.sources.length) {
+      const sourceBox = document.createElement("div");
+      sourceBox.className = "sources";
+
+      const title = document.createElement("strong");
+      title.textContent = "Sources consultées";
+      sourceBox.appendChild(title);
+
+      message.sources.forEach(source => {
+        try {
+          const url = new URL(source.url);
+          if (!["http:", "https:"].includes(url.protocol)) return;
+
+          const link = document.createElement("a");
+          link.href = url.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = source.title || url.hostname;
+          sourceBox.appendChild(link);
+        } catch {}
+      });
+
+      wrapper.appendChild(sourceBox);
+    }
+
+    const tools = document.createElement("div");
+    tools.className = "message-tools";
+
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.textContent = "Copier";
+
+    copy.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(message.content);
+        copy.textContent = "Copié !";
+        setTimeout(() => copy.textContent = "Copier", 1500);
+      } catch {
+        copy.textContent = "Copie impossible";
+      }
+    };
+
+    const listen = document.createElement("button");
+    listen.type = "button";
+    listen.textContent = "🔊 Écouter";
+    listen.onclick = () => speak(message.content);
+
+    tools.append(copy, listen);
+    wrapper.appendChild(tools);
   }
 
-  .sidebar.open {
-    left: 0;
+  messagesEl.appendChild(wrapper);
+}
+
+function renderMessages() {
+  const conversation = getConversation();
+
+  messagesEl.innerHTML = "";
+
+  if (!conversation || conversation.messages.length === 0) {
+    if (welcomeEl) welcomeEl.hidden = false;
+    return;
   }
 
-  .topbar {
-    padding: 0 10px;
+  if (welcomeEl) welcomeEl.hidden = true;
+
+  conversation.messages.forEach(displayMessage);
+
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function renderHistory() {
+  if (!historyList) return;
+
+  historyList.innerHTML = "";
+
+  conversations.forEach(conversation => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "history-item";
+    button.textContent = conversation.title;
+
+    button.onclick = () => {
+      currentConversationId = conversation.id;
+      renderHistory();
+      renderMessages();
+      closeSidebar();
+    };
+
+    historyList.appendChild(button);
+  });
+}
+
+// CHARGEMENT
+function showLoading() {
+  if (statusEl) statusEl.hidden = false;
+  if (statusText) statusText.textContent = "✦ ORLON AI réfléchit...";
+  sendBtn.disabled = true;
+}
+
+function hideLoading() {
+  if (statusEl) statusEl.hidden = true;
+  sendBtn.disabled = false;
+}
+
+// ENVOI
+async function sendMessage(rawText) {
+  const text = String(rawText || "").trim();
+
+  if (!text || isSending) return;
+
+  isSending = true;
+
+  let conversation = getConversation();
+
+  if (!conversation) {
+    conversation = createConversation();
   }
 
-  .chat {
-    padding: 24px 14px 15px;
+  // Affichage immédiat du message
+  conversation.messages.push({
+    role: "user",
+    content: text
+  });
+
+  if (conversation.messages.length === 1) {
+    conversation.title = text.slice(0, 38);
   }
 
-  .welcome {
-    margin-top: 5vh;
-  }
+  messageInput.value = "";
+  messageInput.style.height = "auto";
 
-  .suggestions {
-    grid-template-columns: 1fr;
-  }
+  if (welcomeEl) welcomeEl.hidden = true;
 
-  .suggestions button {
-    min-height: auto;
-  }
+  save();
+  renderHistory();
+  renderMessages();
 
-  .composer-area {
-    padding: 8px 10px 10px;
-  }
+  showLoading();
 
-  .message-bubble {
-    max-width: 95%;
+  try {
+    const history = conversation.messages.slice(-20).map(item => ({
+      role: item.role,
+      content: item.content
+    }));
+
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: text,
+        history
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || data.message || "Erreur serveur " + response.status
+      );
+    }
+
+    const answer = data.answer || data.reply;
+
+    if (!answer || typeof answer !== "string") {
+      throw new Error("ORLON AI n'a pas reçu de réponse.");
+    }
+
+    conversation.messages.push({
+      role: "assistant",
+      content: answer,
+      sources: Array.isArray(data.sources) ? data.sources : [],
+      searched: data.searched === true
+    });
+
+  } catch (error) {
+    console.error("Erreur ORLON AI :", error);
+
+    conversation.messages.push({
+      role: "assistant",
+      content: "Désolé, une erreur est survenue : " + error.message
+    });
+
+  } finally {
+    save();
+    renderMessages();
+    renderHistory();
+
+    isSending = false;
+    hideLoading();
+    messageInput.focus();
   }
+}
+
+// FORMULAIRE : un seul gestionnaire pour éviter les doubles envois
+chatForm.addEventListener("submit", event => {
+  event.preventDefault();
+  sendMessage(messageInput.value);
+});
+
+messageInput.addEventListener("input", () => {
+  messageInput.style.height = "auto";
+  messageInput.style.height =
+    Math.min(messageInput.scrollHeight, 150) + "px";
+});
+
+// SUGGESTIONS
+document.querySelectorAll(".suggestions button").forEach(button => {
+  button.addEventListener("click", () => {
+    sendMessage(button.dataset.prompt || button.textContent);
+  });
+});
+
+// NOUVELLE DISCUSSION
+function newConversation() {
+  createConversation();
+  renderHistory();
+  renderMessages();
+  closeSidebar();
+  messageInput.focus();
+}
+
+$("newChat")?.addEventListener("click", newConversation);
+$("newChatTop")?.addEventListener("click", newConversation);
+
+// MENU
+function openSidebar() {
+  $("sidebar")?.classList.add("open");
+  $("overlay")?.classList.add("show");
+}
+
+function closeSidebar() {
+  $("sidebar")?.classList.remove("open");
+  $("overlay")?.classList.remove("show");
+}
+
+$("menuBtn")?.addEventListener("click", openSidebar);
+$("overlay")?.addEventListener("click", closeSidebar);
+
+// MODALES
+$("plusBtn")?.addEventListener("click", () => {
+  if ($("plusModal")) $("plusModal").hidden = false;
+  closeSidebar();
+});
+
+$("personalizeBtn")?.addEventListener("click", () => {
+  if ($("personalizeModal")) $("personalizeModal").hidden = false;
+  closeSidebar();
+});
+
+document.querySelectorAll("[data-close]").forEach(button => {
+  button.addEventListener("click", () => {
+    const modal = $(button.dataset.close);
+    if (modal) modal.hidden = true;
+  });
+});
+
+document.querySelectorAll("[data-close-modal]").forEach(button => {
+  button.addEventListener("click", () => {
+    $("personalizeModal")?.setAttribute("hidden", "");
+    $("plusModal")?.setAttribute("hidden", "");
+  });
+});
+
+// THÈME
+const themeToggle = $("themeToggle");
+
+function applyTheme(dark) {
+  document.body.classList.toggle("dark", dark);
+  document.body.classList.toggle("dark-mode", dark);
+  localStorage.setItem("orlon_dark", dark ? "1" : "0");
+}
+
+if (themeToggle) {
+  const dark = localStorage.getItem("orlon_dark") === "1" ||
+    localStorage.getItem("orlon_dark") === "true";
+
+  applyTheme(dark);
+
+  if (themeToggle.type === "checkbox") {
+    themeToggle.checked = dark;
+    themeToggle.addEventListener("change", () => {
+      applyTheme(themeToggle.checked);
+    });
+  } else {
+    themeToggle.addEventListener("click", () => {
+      applyTheme(!document.body.classList.contains("dark"));
+    });
+  }
+}
+
+// LECTURE VOCALE
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+
+  speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = "fr-FR";
+  utterance.rate = 1;
+
+  speechSynthesis.speak(utterance);
+}
+
+// DICTÉE VOCALE
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function micMessage(text) {
+  if (micStatus) micStatus.textContent = text;
+}
+
+if (SpeechRecognition && micBtn) {
+  recognition = new SpeechRecognition();
+  recognition.lang = "fr-FR";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  micBtn.addEventListener("click", () => {
+    try {
+      recognition.start();
+      micMessage("Je t'écoute...");
+    } catch {
+      micMessage("Le microphone est déjà actif.");
+    }
+  });
+
+  recognition.onstart = () => {
+    micBtn.textContent = "🔴";
+    micBtn.classList.add("listening");
+  };
+
+  recognition.onresult = event => {
+    const transcript = event.results[0][0].transcript;
+    messageInput.value =
+      (messageInput.value.trim() + " " + transcript).trim();
+
+    messageInput.dispatchEvent(new Event("input"));
+    micMessage("Texte reconnu ! Tu peux l'envoyer.");
+  };
+
+  recognition.onerror = event => {
+    const errors = {
+      "not-allowed": "Autorisation du microphone refusée.",
+      "no-speech": "Aucune parole détectée. Réessaie.",
+      "audio-capture": "Microphone introuvable.",
+      "network": "Problème de connexion vocale."
+    };
+
+    micMessage(errors[event.error] || "Erreur du microphone.");
+  };
+
+  recognition.onend = () => {
+    micBtn.textContent = "🎙️";
+    micBtn.classList.remove("listening");
+  };
+
+} else if (micBtn) {
+  micBtn.addEventListener("click", () => {
+    micMessage("Essaie avec Google Chrome pour utiliser la dictée vocale.");
+  });
+}
+
+// INITIALISATION
+if (conversations.length > 0) {
+  currentConversationId = conversations[0].id;
+} else {
+  createConversation();
+}
+
+renderHistory();
+renderMessages();
+hideLoading();
+
 }
