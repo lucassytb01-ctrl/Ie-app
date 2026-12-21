@@ -1,21 +1,35 @@
-const chatForm = document.getElementById("chatForm");
-const messageInput = document.getElementById("messageInput");
-const messagesEl = document.getElementById("messages");
-const welcomeEl = document.getElementById("welcome");
-const statusEl = document.getElementById("status");
-const statusText = document.getElementById("statusText");
-const sendBtn = document.getElementById("sendBtn");
-const historyList = document.getElementById("historyList");
+const $ = id => document.getElementById(id);
 
-let conversations = JSON.parse(localStorage.getItem("orlon_conversations") || "[]");
+const chatForm = $("chatForm");
+const messageInput = $("messageInput");
+const messagesEl = $("messages");
+const welcomeEl = $("welcome");
+const statusEl = $("status");
+const statusText = $("statusText");
+const sendBtn = $("sendBtn");
+const historyList = $("historyList");
+
+let conversations = [];
+
+try {
+  conversations = JSON.parse(localStorage.getItem("orlon_conversations") || "[]");
+  if (!Array.isArray(conversations)) conversations = [];
+} catch {
+  conversations = [];
+}
+
 let currentConversationId = null;
 let isSending = false;
 
-function saveConversations() {
+function save() {
   localStorage.setItem("orlon_conversations", JSON.stringify(conversations));
 }
 
-function createConversation() {
+function currentConversation() {
+  return conversations.find(item => item.id === currentConversationId);
+}
+
+function newConversation() {
   const conversation = {
     id: Date.now().toString(),
     title: "Nouvelle discussion",
@@ -24,13 +38,12 @@ function createConversation() {
 
   conversations.unshift(conversation);
   currentConversationId = conversation.id;
-  saveConversations();
+
+  save();
   renderHistory();
   renderMessages();
-}
-
-function getCurrentConversation() {
-  return conversations.find(c => c.id === currentConversationId);
+  closeSidebar();
+  messageInput.focus();
 }
 
 function renderHistory() {
@@ -40,30 +53,17 @@ function renderHistory() {
     const button = document.createElement("button");
     button.className = "history-item" +
       (conversation.id === currentConversationId ? " active" : "");
+
     button.textContent = conversation.title;
+
     button.addEventListener("click", () => {
       currentConversationId = conversation.id;
       renderHistory();
       renderMessages();
       closeSidebar();
     });
+
     historyList.appendChild(button);
-  });
-}
-
-function renderMessages() {
-  const conversation = getCurrentConversation();
-  messagesEl.innerHTML = "";
-
-  if (!conversation || conversation.messages.length === 0) {
-    welcomeEl.hidden = false;
-    return;
-  }
-
-  welcomeEl.hidden = true;
-
-  conversation.messages.forEach(message => {
-    addMessageToDOM(message.role, message.content, message.sources || [], false);
   });
 }
 
@@ -77,12 +77,16 @@ function escapeHTML(value) {
   }[char]));
 }
 
-function renderMarkdown(text) {
+function markdownToHTML(text) {
   let safe = escapeHTML(text);
 
-  safe = safe.replace(/```([\s\S]*?)```/g, (_, code) =>
-    `<pre><code>${code.trim()}</code></pre>`
-  );
+  const codeBlocks = [];
+
+  safe = safe.replace(/```([\s\S]*?)```/g, (_, code) => {
+    const index = codeBlocks.length;
+    codeBlocks.push(`<pre><code>${code.trim()}</code></pre>`);
+    return `@@CODEBLOCK${index}@@`;
+  });
 
   safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
   safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
@@ -93,20 +97,49 @@ function renderMarkdown(text) {
   safe = safe.replace(/^\s*[-*] (.*)$/gm, "• $1");
   safe = safe.replace(/\n/g, "<br>");
 
+  safe = safe.replace(/@@CODEBLOCK(\d+)@@/g, (_, index) => {
+    return codeBlocks[Number(index)] || "";
+  });
+
   return safe;
 }
 
-function addMessageToDOM(role, content, sources = [], save = true) {
-  const wrapper = document.createElement("div");
-  wrapper.className = `message ${role}`;
+function renderMessages() {
+  const conversation = currentConversation();
+  messagesEl.innerHTML = "";
+
+  if (!conversation || conversation.messages.length === 0) {
+    welcomeEl.hidden = false;
+    return;
+  }
+
+  welcomeEl.hidden = true;
+
+  conversation.messages.forEach(message => {
+    displayMessage(message, false);
+  });
+
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+function displayMessage(message, scroll = true) {
+  const wrapper = document.createElement("article");
+  wrapper.className = `message ${message.role}`;
 
   const bubble = document.createElement("div");
   bubble.className = "message-bubble";
-  bubble.innerHTML = renderMarkdown(content);
+  bubble.innerHTML = markdownToHTML(message.content);
   wrapper.appendChild(bubble);
 
-  if (role === "assistant") {
-    if (sources.length) {
+  if (message.role === "assistant") {
+    if (message.searched) {
+      const badge = document.createElement("div");
+      badge.className = "search-badge";
+      badge.textContent = "🌐 Recherche Internet effectuée";
+      wrapper.appendChild(badge);
+    }
+
+    if (Array.isArray(message.sources) && message.sources.length) {
       const sourceBox = document.createElement("div");
       sourceBox.className = "sources";
 
@@ -115,16 +148,23 @@ function addMessageToDOM(role, content, sources = [], save = true) {
       title.textContent = "Sources consultées";
       sourceBox.appendChild(title);
 
-      sources.forEach(source => {
+      message.sources.forEach(source => {
         if (!source.url) return;
 
-        const link = document.createElement("a");
-        link.className = "source-link";
-        link.href = source.url;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = source.title || source.url;
-        sourceBox.appendChild(link);
+        try {
+          const url = new URL(source.url);
+          if (!["http:", "https:"].includes(url.protocol)) return;
+
+          const link = document.createElement("a");
+          link.className = "source-link";
+          link.href = url.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = source.title || url.hostname;
+          sourceBox.appendChild(link);
+        } catch {
+          // Ignore les URL invalides.
+        }
       });
 
       wrapper.appendChild(sourceBox);
@@ -133,90 +173,74 @@ function addMessageToDOM(role, content, sources = [], save = true) {
     const tools = document.createElement("div");
     tools.className = "message-tools";
 
-    const copyButton = document.createElement("button");
-    copyButton.textContent = "Copier";
-    copyButton.addEventListener("click", async () => {
-      await navigator.clipboard.writeText(content);
-      copyButton.textContent = "Copié !";
-      setTimeout(() => copyButton.textContent = "Copier", 1500);
+    const copy = document.createElement("button");
+    copy.textContent = "Copier";
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(message.content);
+        copy.textContent = "Copié !";
+        setTimeout(() => copy.textContent = "Copier", 1500);
+      } catch {
+        copy.textContent = "Copie impossible";
+      }
     });
 
-    const speakButton = document.createElement("button");
-    speakButton.textContent = "🔊 Écouter";
-    speakButton.addEventListener("click", () => speakText(content));
+    const listen = document.createElement("button");
+    listen.textContent = "🔊 Écouter";
+    listen.addEventListener("click", () => speak(message.content));
 
-    tools.append(copyButton, speakButton);
+    tools.append(copy, listen);
     wrapper.appendChild(tools);
   }
 
   messagesEl.appendChild(wrapper);
 
-  if (save) {
+  if (scroll) {
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 }
 
-function likelyNeedsSearch(text) {
-  const query = text.toLowerCase();
-
-  const keywords = [
-    "quand", "date", "actualité", "aujourd'hui", "hier",
-    "demain", "récent", "dernier", "dernière", "actuellement",
-    "prix", "combien coûte", "météo", "résultat", "match",
-    "qui est", "où se trouve", "a été créé", "est sorti",
-    "sortie", "nouveau", "nouvelle", "2026", "2025",
-    "2024", "2023", "fortnite", "actualité"
-  ];
-
-  return keywords.some(word => query.includes(word)) ||
-    /\b(19|20)\d{2}\b/.test(query) ||
-    query.includes("sur internet") ||
-    query.includes("recherche");
-}
-
-function showStatus(searchLikely) {
+function showLoading() {
+  statusText.textContent = "ORLON AI analyse ta question et recherche si nécessaire…";
   statusEl.hidden = false;
-  statusText.textContent = searchLikely
-    ? "ORLON AI vérifie les informations sur Internet…"
-    : "ORLON AI prépare une réponse…";
+  sendBtn.disabled = true;
 }
 
-function hideStatus() {
+function hideLoading() {
   statusEl.hidden = true;
+  sendBtn.disabled = false;
 }
 
-function setBusy(busy) {
-  isSending = busy;
-  sendBtn.disabled = busy;
-  messageInput.disabled = busy;
-}
+async function sendMessage(rawText) {
+  const text = rawText.trim();
 
-async function sendMessage(text) {
-  if (isSending || !text.trim()) return;
+  if (!text || isSending) return;
 
-  if (!currentConversationId) createConversation();
+  if (!currentConversationId) {
+    newConversation();
+  }
 
-  const conversation = getCurrentConversation();
-  const cleanText = text.trim();
+  const conversation = currentConversation();
 
   conversation.messages.push({
     role: "user",
-    content: cleanText
+    content: text
   });
 
   if (conversation.messages.length === 1) {
-    conversation.title = cleanText.slice(0, 35);
+    conversation.title = text.slice(0, 38);
   }
 
-  saveConversations();
+  save();
   renderHistory();
   renderMessages();
 
   messageInput.value = "";
   messageInput.style.height = "auto";
 
-  setBusy(true);
-  showStatus(likelyNeedsSearch(cleanText));
+  isSending = true;
+  messageInput.disabled = true;
+  showLoading();
 
   try {
     const history = conversation.messages
@@ -232,7 +256,7 @@ async function sendMessage(text) {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        message: cleanText,
+        message: text,
         history
       })
     });
@@ -240,39 +264,35 @@ async function sendMessage(text) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(data.error || "Une erreur est survenue sur le serveur.");
+      throw new Error(data.error || `Erreur serveur (${response.status}).`);
     }
 
     const answer = data.answer || data.reply;
 
-    if (!answer) {
+    if (typeof answer !== "string" || !answer.trim()) {
       throw new Error("ORLON AI n'a pas reçu de réponse.");
     }
-
-    const sources = Array.isArray(data.sources) ? data.sources : [];
 
     conversation.messages.push({
       role: "assistant",
       content: answer,
-      sources
+      sources: Array.isArray(data.sources) ? data.sources : [],
+      searched: data.searched === true
     });
-
-    saveConversations();
-    renderMessages();
 
   } catch (error) {
-    const errorMessage = "Désolé, une erreur est survenue : " + error.message;
-
     conversation.messages.push({
       role: "assistant",
-      content: errorMessage
+      content: "Désolé, une erreur est survenue : " + error.message
     });
-
-    saveConversations();
-    renderMessages();
   } finally {
-    hideStatus();
-    setBusy(false);
+    save();
+    renderMessages();
+    renderHistory();
+
+    isSending = false;
+    messageInput.disabled = false;
+    hideLoading();
     messageInput.focus();
   }
 }
@@ -284,82 +304,132 @@ chatForm.addEventListener("submit", event => {
 
 messageInput.addEventListener("input", () => {
   messageInput.style.height = "auto";
-  messageInput.style.height = Math.min(messageInput.scrollHeight, 160) + "px";
+  messageInput.style.height =
+    Math.min(messageInput.scrollHeight, 150) + "px";
 });
 
-document.querySelectorAll(".suggestion").forEach(button => {
+document.querySelectorAll(".suggestions button").forEach(button => {
   button.addEventListener("click", () => {
     sendMessage(button.dataset.prompt);
   });
 });
 
-document.getElementById("newChat").addEventListener("click", createConversation);
-document.getElementById("newChatTop").addEventListener("click", createConversation);
+$("newChat").addEventListener("click", newConversation);
+$("newChatTop").addEventListener("click", newConversation);
 
-const sidebar = document.getElementById("sidebar");
-const overlay = document.getElementById("overlay");
-
-document.getElementById("menuBtn").addEventListener("click", () => {
-  sidebar.classList.toggle("open");
-  overlay.classList.toggle("show");
-});
-
-function closeSidebar() {
-  sidebar.classList.remove("open");
-  overlay.classList.remove("show");
+function openSidebar() {
+  $("sidebar").classList.add("open");
+  $("overlay").classList.add("show");
 }
 
-overlay.addEventListener("click", closeSidebar);
+function closeSidebar() {
+  $("sidebar").classList.remove("open");
+  $("overlay").classList.remove("show");
+}
 
-document.getElementById("plusBtn").addEventListener("click", () => {
-  document.getElementById("plusModal").hidden = false;
+$("menuBtn").addEventListener("click", () => {
+  if ($("sidebar").classList.contains("open")) {
+    closeSidebar();
+  } else {
+    openSidebar();
+  }
 });
 
-document.getElementById("personalizeBtn").addEventListener("click", () => {
-  document.getElementById("personalizeModal").hidden = false;
+$("overlay").addEventListener("click", closeSidebar);
+
+$("plusBtn").addEventListener("click", () => {
+  $("plusModal").hidden = false;
+  closeSidebar();
+});
+
+$("personalizeBtn").addEventListener("click", () => {
+  $("personalizeModal").hidden = false;
+  closeSidebar();
 });
 
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => {
-    document.getElementById(button.dataset.close).hidden = true;
+    $(button.dataset.close).hidden = true;
   });
 });
 
-document.getElementById("themeToggle").addEventListener("click", () => {
+$("themeToggle").addEventListener("click", () => {
   document.body.classList.toggle("dark");
+
   const dark = document.body.classList.contains("dark");
   localStorage.setItem("orlon_dark", dark ? "1" : "0");
-  document.getElementById("themeToggle").textContent =
-    dark ? "Passer en mode clair" : "Passer en mode sombre";
+
+  $("themeToggle").textContent = dark
+    ? "Activer le mode clair"
+    : "Activer le mode sombre";
 });
 
 if (localStorage.getItem("orlon_dark") === "1") {
   document.body.classList.add("dark");
-  document.getElementById("themeToggle").textContent = "Passer en mode clair";
+  $("themeToggle").textContent = "Activer le mode clair";
 }
 
-function speakText(text) {
+function speak(text) {
   if (!("speechSynthesis" in window)) {
     alert("La lecture vocale n'est pas disponible sur ce navigateur.");
     return;
   }
 
-  window.speechSynthesis.cancel();
+  speechSynthesis.cancel();
 
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "fr-FR";
   utterance.rate = 1;
-  window.speechSynthesis.speak(utterance);
+
+  speechSynthesis.speak(utterance);
 }
 
-const micBtn = document.getElementById("micBtn");
-const SpeechRecognition =
+const Recognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
 
-if (SpeechRecognition) {
-  const recognition = new SpeechRecognition();
+if (Recognition) {
+  const recognition = new Recognition();
   recognition.lang = "fr-FR";
   recognition.interimResults = false;
+
+  $("micBtn").addEventListener("click", () => {
+    try {
+      recognition.start();
+      $("micBtn").textContent = "🔴";
+    } catch {
+      // Ignore si le microphone est déjà actif.
+    }
+  });
+
+  recognition.onresult = event => {
+    const transcript = event.results[0][0].transcript;
+    messageInput.value += (messageInput.value ? " " : "") + transcript;
+    messageInput.dispatchEvent(new Event("input"));
+  };
+
+  recognition.onend = () => {
+    $("micBtn").textContent = "🎙️";
+  };
+
+  recognition.onerror = () => {
+    $("micBtn").textContent = "🎙️";
+  };
+} else {
+  $("micBtn").addEventListener("click", () => {
+    alert("La dictée vocale n'est pas prise en charge ici. Essaie avec Chrome.");
+  });
+}
+
+// Initialisation : aucun indicateur de chargement au démarrage.
+hideLoading();
+
+if (conversations.length > 0) {
+  currentConversationId = conversations[0].id;
+  renderHistory();
+  renderMessages();
+} else {
+  newConversation();
+}mResults = false;
 
   micBtn.addEventListener("click", () => {
     recognition.start();
