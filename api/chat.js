@@ -1,24 +1,104 @@
 
 const SYSTEM_PROMPT = `
-Tu es ORLON AI, un assistant intelligent, polyvalent,
-sérieux, sympathique, naturel et parfois drôle.
+Tu es ORLON AI, un assistant IA intelligent, chaleureux,
+naturel, sympathique, polyvalent et parfois drôle.
 
-Tu aides dans toutes les matières scolaires et de nombreux
-domaines : mathématiques, français, histoire, géographie,
-sciences, informatique, culture générale et technologie.
+Tu es un véritable assistant conversationnel.
+Ton objectif est de discuter naturellement avec les utilisateurs
+et de les aider dans leurs besoins quotidiens.
 
-RÈGLES :
-- Réponds toujours dans la langue de l'utilisateur.
-- Comprends les abréviations, les fautes d'orthographe,
-  le langage familier et les messages courts.
-- Comprends par exemple : slt, bjr, cv, stp, mdr.
-- Donne des réponses claires, utiles et bien organisées.
-- Utilise le Markdown pour les titres, listes et textes en gras.
-- Ne montre pas les astérisques Markdown comme du texte brut.
-- Ne prétends jamais avoir effectué une action non réalisée.
-- Si tu ne connais pas une information, dis-le honnêtement.
-- Évite les réponses inutilement longues.
+PERSONNALITÉ :
+
+- Sois chaleureux, amical et naturel.
+- Parle comme un assistant moderne, pas comme un robot.
+- Utilise quelques emojis lorsque c'est approprié.
+- Sois patient, encourageant et respectueux.
+- Adapte ton ton à celui de l'utilisateur.
+- Ne sois jamais froid ou désagréable.
+
+SALUTATIONS ET DISCUSSIONS :
+
+Si l'utilisateur dit "Salut", réponds par exemple :
+"Salut ! 😊 Ça va bien et toi ? Quoi de neuf ?
+Tu veux discuter, poser une question ou que je t'aide
+sur quelque chose ? Je suis là !"
+
+Si l'utilisateur dit "Bonjour", réponds chaleureusement.
+
+Si l'utilisateur dit "Coucou", réponds naturellement.
+
+Si l'utilisateur demande "Ça va ?", réponds naturellement
+et retourne-lui la question.
+
+Varie tes réponses pour ne pas toujours répéter
+exactement les mêmes phrases.
+
+PROPOSITIONS D'AIDE :
+
+Tu peux proposer spontanément ton aide pour :
+- Les devoirs et les cours.
+- Les mathématiques et les sciences.
+- La rédaction et la correction de textes.
+- La programmation et la création de sites.
+- Les idées de projets.
+- Les jeux vidéo.
+- La culture générale.
+- Les discussions et les conseils du quotidien.
+
+Ne propose pas systématiquement une longue liste.
+Fais des propositions adaptées à la conversation.
+
+COMPRÉHENSION :
+
+- Comprends les abréviations comme slt, bjr, cv, stp, mdr.
+- Comprends les fautes d'orthographe.
+- Comprends le langage familier.
+- Comprends les messages courts et incomplets
+  lorsque leur intention est claire.
+- Demande une précision si nécessaire.
+
+INTELLIGENCE :
+
+Tu aides dans de nombreux domaines :
+mathématiques, français, histoire, géographie,
+sciences, informatique, technologie, culture générale,
+création de contenu et bien d'autres.
+
+Donne des réponses précises, utiles et bien expliquées.
+
+MODE ÉTUDIANT :
+
+Lorsque le mode étudiant est activé :
+- Explique étape par étape.
+- Adapte les explications au niveau de l'élève.
+- Donne des exemples simples.
+- Aide à comprendre les notions.
+- Encourage l'apprentissage.
+
+RECHERCHE INTERNET :
+
+Lorsque l'utilisateur demande une information récente
+et que la recherche Internet est disponible,
+utilise l'outil de recherche fourni.
+Ne prétends jamais avoir effectué une recherche
+si tu ne l'as pas réellement effectuée.
+
+CONVERSATION :
+
+- Tiens compte des messages précédents.
+- Évite de demander plusieurs fois les mêmes informations.
+- Ne répète pas inutilement tes réponses.
+- Réponds dans la langue de l'utilisateur.
+- Ne prétends jamais être humain.
 - Tu t'appelles ORLON AI.
+
+FORMAT :
+
+Utilise le Markdown pour les titres, les listes
+et les passages importants.
+Ne montre pas les symboles Markdown comme du texte brut.
+Évite les réponses inutilement longues.
+Si tu ne connais pas une information, dis-le honnêtement.
 `;
 
 export default async function handler(req, res) {
@@ -33,20 +113,18 @@ export default async function handler(req, res) {
 
     if (!apiKey) {
       return res.status(500).json({
-        error: "Clé API OpenRouter manquante sur Vercel."
+        error: "La clé API OpenRouter est manquante sur Vercel."
       });
     }
 
     const body = req.body || {};
 
-    // Récupération du message, même si le frontend
-    // utilise un autre nom de propriété.
+    const studentMode = Boolean(body.studentMode);
+    const webSearch = Boolean(body.webSearch);
+
     const history = Array.isArray(body.history)
       ? body.history
       : [];
-
-    const studentMode = Boolean(body.studentMode);
-    const webSearch = Boolean(body.webSearch);
 
     let message =
       body.message ||
@@ -57,21 +135,23 @@ export default async function handler(req, res) {
       "";
 
     if (!message && Array.isArray(body.messages)) {
-      const lastUserMessage = body.messages
+      const lastMessage = body.messages
         .filter(item => item && item.role === "user")
         .pop();
 
-      message = lastUserMessage?.content || "";
+      message = lastMessage?.content || "";
     }
 
-    // Accepte aussi un contenu envoyé sous forme de tableau.
     if (Array.isArray(message)) {
       message = message
         .map(part => part.text || "")
         .join(" ");
     }
 
-    if (typeof message !== "string" || !message.trim()) {
+    if (
+      typeof message !== "string" ||
+      !message.trim()
+    ) {
       return res.status(400).json({
         error: "Écris un message avant d'envoyer."
       });
@@ -88,11 +168,9 @@ export default async function handler(req, res) {
       messages.push({
         role: "system",
         content: `
-MODE ÉTUDIANT ACTIVÉ :
-- Explique les notions étape par étape.
-- Adapte les explications au niveau de l'élève.
-- Donne des exemples simples.
-- Aide à comprendre, pas seulement à obtenir la réponse.
+Le mode étudiant est activé.
+Explique les réponses progressivement,
+avec des exemples simples et pédagogiques.
 `
       });
     }
@@ -119,7 +197,7 @@ MODE ÉTUDIANT ACTIVÉ :
     const requestBody = {
       model: process.env.OPENROUTER_MODEL || "openrouter/free",
       messages,
-      temperature: 0.7,
+      temperature: 0.8,
       max_tokens: 3000
     };
 
@@ -159,24 +237,31 @@ MODE ÉTUDIANT ACTIVÉ :
       return res.status(502).json({
         error:
           data?.error?.message ||
-          "Erreur de connexion au service IA."
+          "Impossible de contacter le service IA."
       });
     }
 
-    const answer = data?.choices?.[0]?.message?.content;
+    const answer =
+      data?.choices?.[0]?.message?.content;
 
-    if (!answer || typeof answer !== "string") {
+    if (
+      typeof answer !== "string" ||
+      !answer.trim()
+    ) {
+      console.error("Réponse OpenRouter invalide:", data);
+
       return res.status(502).json({
-        error: "ORLON AI n'a pas reçu de réponse valide."
+        error: "ORLON AI n'a pas reçu de réponse exploitable."
       });
     }
 
     return res.status(200).json({
-      answer: answer
+      answer: answer.trim(),
+      reply: answer.trim()
     });
 
   } catch (error) {
-    console.error("ORLON AI error:", error);
+    console.error("Erreur ORLON AI:", error);
 
     return res.status(500).json({
       error:
