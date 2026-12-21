@@ -1,6 +1,7 @@
 
 const $ = id => document.getElementById(id);
 
+// ÉLÉMENTS
 const chatForm = $("chatForm");
 const input = $("messageInput");
 const messages = $("messages");
@@ -13,21 +14,33 @@ let conversations = [];
 let currentId = null;
 let sending = false;
 
+// HISTORIQUE
 try {
-  conversations = JSON.parse(localStorage.getItem("orlon_conversations") || "[]");
+  conversations = JSON.parse(
+    localStorage.getItem("orlon_conversations") || "[]"
+  );
+
   if (!Array.isArray(conversations)) conversations = [];
 } catch {
   conversations = [];
 }
 
 function save() {
-  localStorage.setItem("orlon_conversations", JSON.stringify(conversations));
+  try {
+    localStorage.setItem(
+      "orlon_conversations",
+      JSON.stringify(conversations)
+    );
+  } catch (error) {
+    console.error("Erreur sauvegarde :", error);
+  }
 }
 
 function current() {
   return conversations.find(c => c.id === currentId);
 }
 
+// NOUVELLE DISCUSSION
 function newChat() {
   const chat = {
     id: Date.now().toString(),
@@ -37,50 +50,73 @@ function newChat() {
 
   conversations.unshift(chat);
   currentId = chat.id;
+
   save();
   renderHistory();
   renderMessages();
   closeSidebar();
 }
 
+// PROTECTION HTML
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, c => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;",
-    '"': "&quot;", "'": "&#039;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
   })[c]);
 }
 
+// FORMATAGE DES MESSAGES
 function formatText(text) {
   let safe = escapeHTML(text);
-  safe = safe.replace(/```([\s\S]*?)```/g, "<pre><code>$1</code></pre>");
+  const blocks = [];
+
+  safe = safe.replace(/```([\s\S]*?)```/g, (match, code) => {
+    const index = blocks.length;
+    blocks.push("<pre><code>" + code + "</code></pre>");
+    return "%%CODEBLOCK" + index + "%%";
+  });
+
   safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
   safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
   safe = safe.replace(/\n/g, "<br>");
+
+  safe = safe.replace(/%%CODEBLOCK(\d+)%%/g, (match, index) => {
+    return blocks[Number(index)] || "";
+  });
+
   return safe;
 }
 
+// AFFICHER UN MESSAGE
 function displayMessage(message) {
+  if (!messages) return;
+
   const article = document.createElement("article");
   article.className = "message " + message.role;
 
   const bubble = document.createElement("div");
-  bubble.className = "message-bubble";
+  bubble.className = "message-content";
   bubble.innerHTML = formatText(message.content);
+
   article.appendChild(bubble);
 
   if (message.role === "assistant") {
     const tools = document.createElement("div");
-    tools.className = "message-tools";
+    tools.className = "message-actions";
 
     const copy = document.createElement("button");
     copy.type = "button";
     copy.textContent = "Copier";
+
     copy.onclick = async () => {
       try {
         await navigator.clipboard.writeText(message.content);
         copy.textContent = "Copié !";
       } catch {
-        copy.textContent = "Erreur";
+        copy.textContent = "Impossible de copier";
       }
     };
 
@@ -92,7 +128,7 @@ function displayMessage(message) {
     tools.append(copy, listen);
     article.appendChild(tools);
 
-    if (message.sources?.length) {
+    if (Array.isArray(message.sources) && message.sources.length) {
       const box = document.createElement("div");
       box.className = "sources";
       box.textContent = "Sources : ";
@@ -100,12 +136,15 @@ function displayMessage(message) {
       message.sources.forEach(source => {
         try {
           const url = new URL(source.url);
+
           if (!["http:", "https:"].includes(url.protocol)) return;
+
           const link = document.createElement("a");
           link.href = url.href;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
           link.textContent = source.title || url.hostname;
+
           box.appendChild(link);
         } catch {}
       });
@@ -117,7 +156,10 @@ function displayMessage(message) {
   messages.appendChild(article);
 }
 
+// AFFICHER LA CONVERSATION
 function renderMessages() {
+  if (!messages) return;
+
   const chat = current();
   messages.innerHTML = "";
 
@@ -127,10 +169,13 @@ function renderMessages() {
   }
 
   if (welcome) welcome.hidden = true;
+
   chat.messages.forEach(displayMessage);
+
   messages.scrollTop = messages.scrollHeight;
 }
 
+// HISTORIQUE
 function renderHistory() {
   const list = $("historyList");
   if (!list) return;
@@ -154,31 +199,52 @@ function renderHistory() {
   });
 }
 
+// INDICATEUR DE CHARGEMENT
 function loading(active) {
   if (status) status.hidden = !active;
-  if (statusText) statusText.textContent = "✦ ORLON AI réfléchit...";
-  sendBtn.disabled = active;
+
+  if (statusText) {
+    statusText.textContent = "✦ ORLON AI réfléchit...";
+  }
+
+  if (sendBtn) sendBtn.disabled = active;
 }
 
+// ENVOYER UN MESSAGE
 async function sendMessage(raw) {
   const text = String(raw || "").trim();
+
   if (!text || sending) return;
+
+  if (!input || !messages) {
+    console.error("Éléments de conversation introuvables.");
+    return;
+  }
 
   sending = true;
 
   let chat = current();
+
   if (!chat) {
     chat = {
       id: Date.now().toString(),
       title: text.slice(0, 38),
       messages: []
     };
+
     conversations.unshift(chat);
     currentId = chat.id;
   }
 
-  chat.messages.push({ role: "user", content: text });
-  if (chat.messages.length === 1) chat.title = text.slice(0, 38);
+  // AJOUT IMMÉDIAT DU MESSAGE UTILISATEUR
+  chat.messages.push({
+    role: "user",
+    content: text
+  });
+
+  if (chat.messages.length === 1) {
+    chat.title = text.slice(0, 38);
+  }
 
   input.value = "";
   input.style.height = "auto";
@@ -191,7 +257,9 @@ async function sendMessage(raw) {
   try {
     const response = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({
         message: text,
         history: chat.messages.slice(-20).map(m => ({
@@ -201,13 +269,22 @@ async function sendMessage(raw) {
       })
     });
 
-    const data = await response.json();
+    let data;
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("Le serveur n'a pas renvoyé une réponse valide.");
+    }
 
     if (!response.ok) {
-      throw new Error(data.error || data.message || "Erreur serveur " + response.status);
+      throw new Error(
+        data.error || data.message || "Erreur serveur : " + response.status
+      );
     }
 
     const answer = data.answer || data.reply;
+
     if (typeof answer !== "string" || !answer.trim()) {
       throw new Error("ORLON AI n'a pas reçu de réponse.");
     }
@@ -219,90 +296,126 @@ async function sendMessage(raw) {
     });
 
   } catch (error) {
-    console.error(error);
+    console.error("Erreur ORLON AI :", error);
+
     chat.messages.push({
       role: "assistant",
       content: "Désolé, une erreur est survenue : " + error.message
     });
+
   } finally {
     save();
     renderMessages();
     renderHistory();
+
     sending = false;
     loading(false);
     input.focus();
   }
 }
 
-chatForm.addEventListener("submit", event => {
-  event.preventDefault();
-  sendMessage(input.value);
-});
+// FORMULAIRE D'ENVOI
+if (chatForm) {
+  chatForm.addEventListener("submit", event => {
+    event.preventDefault();
+    sendMessage(input ? input.value : "");
+  });
+}
 
-input.addEventListener("input", () => {
-  input.style.height = "auto";
-  input.style.height = Math.min(input.scrollHeight, 150) + "px";
-});
+// AGRANDIR LA ZONE DE TEXTE
+if (input) {
+  input.addEventListener("input", () => {
+    input.style.height = "auto";
+    input.style.height =
+      Math.min(input.scrollHeight, 150) + "px";
+  });
+}
 
+// SUGGESTIONS
 document.querySelectorAll(".suggestions button").forEach(button => {
   button.addEventListener("click", () => {
     sendMessage(button.dataset.prompt || button.textContent);
   });
 });
 
+// MENU LATÉRAL
 function closeSidebar() {
   $("sidebar")?.classList.remove("open");
-  $("overlay")?.classList.remove("show");
+  $("overlay")?.classList.remove("active");
 }
 
 $("menuBtn")?.addEventListener("click", () => {
   $("sidebar")?.classList.toggle("open");
-  $("overlay")?.classList.toggle("show");
+  $("overlay")?.classList.toggle("active");
 });
 
 $("overlay")?.addEventListener("click", closeSidebar);
+
 $("newChat")?.addEventListener("click", newChat);
 $("newChatTop")?.addEventListener("click", newChat);
 
+// FENÊTRES
+function openModal(id) {
+  const modal = $(id);
+  if (modal) modal.classList.add("active");
+}
+
+function closeModal(id) {
+  const modal = $(id);
+  if (modal) modal.classList.remove("active");
+}
+
 $("plusBtn")?.addEventListener("click", () => {
-  if ($("plusModal")) $("plusModal").hidden = false;
+  openModal("plusModal");
   closeSidebar();
 });
 
 $("personalizeBtn")?.addEventListener("click", () => {
-  if ($("personalizeModal")) $("personalizeModal").hidden = false;
+  openModal("personalizeModal");
   closeSidebar();
 });
 
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => {
-    const modal = $(button.dataset.close);
-    if (modal) modal.hidden = true;
+    closeModal(button.dataset.close);
   });
 });
 
+// THÈME
 function applyTheme(dark) {
   document.body.classList.toggle("dark", dark);
   document.body.classList.toggle("dark-mode", dark);
+
   localStorage.setItem("orlon_dark", dark ? "1" : "0");
 }
 
 const theme = $("themeToggle");
+
+applyTheme(localStorage.getItem("orlon_dark") === "1");
+
 if (theme) {
-  applyTheme(localStorage.getItem("orlon_dark") === "1");
-  theme.onclick = () => applyTheme(!document.body.classList.contains("dark"));
+  theme.onclick = () => {
+    applyTheme(!document.body.classList.contains("dark"));
+  };
 }
 
+// LECTURE VOCALE
 function speak(text) {
   if (!("speechSynthesis" in window)) return;
+
   speechSynthesis.cancel();
+
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "fr-FR";
+  utterance.rate = 1;
+
   speechSynthesis.speak(utterance);
 }
 
 // MICROPHONE
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
 const mic = $("micBtn");
 const micStatus = $("micStatus");
 
@@ -310,10 +423,12 @@ function micMessage(text) {
   if (micStatus) micStatus.textContent = text;
 }
 
-if (mic && SpeechRecognition) {
+if (mic && SpeechRecognition && input) {
   const rec = new SpeechRecognition();
+
   rec.lang = "fr-FR";
   rec.continuous = false;
+  rec.interimResults = false;
 
   mic.onclick = () => {
     try {
@@ -330,7 +445,12 @@ if (mic && SpeechRecognition) {
   };
 
   rec.onresult = event => {
-    input.value = (input.value + " " + event.results[0][0].transcript).trim();
+    const transcript = event.results[0][0].transcript;
+
+    input.value = (
+      input.value.trim() + " " + transcript
+    ).trim();
+
     input.dispatchEvent(new Event("input"));
     micMessage("Texte reconnu ! Tu peux envoyer.");
   };
@@ -343,12 +463,15 @@ if (mic && SpeechRecognition) {
     mic.textContent = "🎙️";
     mic.classList.remove("listening");
   };
+
 } else if (mic) {
-  mic.onclick = () => micMessage("Essaie avec Google Chrome pour la dictée vocale.");
+  mic.onclick = () => {
+    micMessage("Essaie avec Google Chrome pour la dictée vocale.");
+  };
 }
 
 // DÉMARRAGE
-if (conversations.length) {
+if (conversations.length > 0) {
   currentId = conversations[0].id;
 } else {
   newChat();
@@ -357,55 +480,7 @@ if (conversations.length) {
 renderHistory();
 renderMessages();
 loading(false);
-button => {
-  button.addEventListener("click", () => {
-    const modal = $(button.dataset.close);
-    if (modal) modal.hidden = true;
-  });
-});
-
-// Thème
-$("themeToggle")?.addEventListener("click", () => {
-  document.body.classList.toggle("dark");
-
-  const dark = document.body.classList.contains("dark");
-
-  localStorage.setItem("orlon_dark", dark ? "1" : "0");
-
-  $("themeToggle").textContent = dark
-    ? "Activer le mode clair"
-    : "Activer le mode sombre";
-});
-
-if (localStorage.getItem("orlon_dark") === "1") {
-  document.body.classList.add("dark");
-
-  if ($("themeToggle")) {
-    $("themeToggle").textContent = "Activer le mode clair";
-  }
-}
-
-// Lecture vocale
-function speak(text) {
-  if (!("speechSynthesis" in window)) {
-    alert("La lecture vocale n'est pas disponible.");
-    return;
-  }
-
-  speechSynthesis.cancel();
-
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "fr-FR";
-  utterance.rate = 1;
-
-  speechSynthesis.speak(utterance);
-}
-
-// Dictée vocale
-const Recognition =
-  window.SpeechRecognition || window.webkitSpeechRecognition;
-
-if (Recognition && $("micBtn")) {
+cBtn")) {
   const recognition = new Recognition();
 
   recognition.lang = "fr-FR";
