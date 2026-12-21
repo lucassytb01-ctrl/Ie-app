@@ -12,18 +12,16 @@ PERSONNALITÉ :
 
 RECHERCHE INTERNET :
 - Tu as accès à l'outil browser_search.
-- Utilise-le pour les actualités, les nouveautés, les prix,
-  les informations récentes et les faits qui nécessitent une vérification.
-- Utilise-le aussi lorsque l'utilisateur demande explicitement
+- Utilise-le pour les actualités, les nouveautés, les prix
+  et les informations récentes.
+- Utilise-le lorsque l'utilisateur demande explicitement
   une recherche ou une vérification sur Internet.
 - Ne recherche pas simplement parce qu'un jeu, un film,
   une entreprise ou une personnalité est mentionné.
 - Si l'utilisateur demande simplement si tu connais Roblox
   ou Fortnite, réponds directement sans recherche.
-- Appuie tes réponses sur les résultats réellement consultés.
-- Ne fabrique jamais de sources, de liens ou de citations.
-- Explique les incertitudes et précise lorsque les données
-  sont des estimations.
+- Ne fabrique jamais de sources ou de liens.
+- Explique les incertitudes.
 
 DOMAINES :
 Informatique, programmation, mathématiques, français, histoire,
@@ -115,19 +113,13 @@ export default async function handler(req, res) {
       reasoning_effort: "low",
       stream: false,
 
-      // Recherche Internet disponible à chaque message.
-      // Le modèle décide s'il doit l'utiliser.
       tools: [
         {
           type: "browser_search"
         }
       ],
 
-      tool_choice: "auto",
-
-      // Active les citations lorsque des résultats
-      // de recherche sont utilisés.
-      citation_options: "enabled"
+      tool_choice: "auto"
     };
 
     const response = await fetch(
@@ -162,15 +154,16 @@ export default async function handler(req, res) {
         : "";
 
     if (!answer.trim()) {
+      console.error("Réponse Groq vide :", data);
+
       return res.status(502).json({
         error: "ORLON AI n'a pas reçu de réponse exploitable."
       });
     }
 
-    // Les citations intégrées à la réponse permettent
-    // d'indiquer si une recherche a probablement été utilisée.
-    const searched =
-      /〖\d+†L\d+(?:-\d+)?〗/.test(answer);
+    const searched = Boolean(
+      assistantMessage?.tool_calls?.length
+    );
 
     return res.status(200).json({
       answer,
