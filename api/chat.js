@@ -11,11 +11,11 @@ RÈGLES :
 - Réponds toujours dans la langue de l'utilisateur.
 - Comprends les abréviations, les fautes d'orthographe,
   le langage familier et les messages courts.
-- Par exemple, comprends "slt", "bjr", "cv", "stp", "mdr".
+- Comprends par exemple : slt, bjr, cv, stp, mdr.
 - Donne des réponses claires, utiles et bien organisées.
 - Utilise le Markdown pour les titres, listes et textes en gras.
-- Ne montre jamais les astérisques Markdown comme du texte brut.
-- Ne prétends jamais avoir effectué une action que tu n'as pas faite.
+- Ne montre pas les astérisques Markdown comme du texte brut.
+- Ne prétends jamais avoir effectué une action non réalisée.
 - Si tu ne connais pas une information, dis-le honnêtement.
 - Évite les réponses inutilement longues.
 - Tu t'appelles ORLON AI.
@@ -33,18 +33,45 @@ export default async function handler(req, res) {
 
     if (!apiKey) {
       return res.status(500).json({
-        error: "La clé API OpenRouter est manquante sur Vercel."
+        error: "Clé API OpenRouter manquante sur Vercel."
       });
     }
 
-    const {
-      message,
-      history = [],
-      studentMode = false,
-      webSearch = false
-    } = req.body || {};
+    const body = req.body || {};
 
-    if (!message || typeof message !== "string") {
+    // Récupération du message, même si le frontend
+    // utilise un autre nom de propriété.
+    const history = Array.isArray(body.history)
+      ? body.history
+      : [];
+
+    const studentMode = Boolean(body.studentMode);
+    const webSearch = Boolean(body.webSearch);
+
+    let message =
+      body.message ||
+      body.prompt ||
+      body.text ||
+      body.content ||
+      body.question ||
+      "";
+
+    if (!message && Array.isArray(body.messages)) {
+      const lastUserMessage = body.messages
+        .filter(item => item && item.role === "user")
+        .pop();
+
+      message = lastUserMessage?.content || "";
+    }
+
+    // Accepte aussi un contenu envoyé sous forme de tableau.
+    if (Array.isArray(message)) {
+      message = message
+        .map(part => part.text || "")
+        .join(" ");
+    }
+
+    if (typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         error: "Écris un message avant d'envoyer."
       });
@@ -62,33 +89,31 @@ export default async function handler(req, res) {
         role: "system",
         content: `
 MODE ÉTUDIANT ACTIVÉ :
-Explique les notions étape par étape.
-Adapte les explications au niveau de l'élève.
-Donne des exemples simples et pédagogiques.
-Aide à comprendre plutôt que de donner uniquement
-la réponse finale.
+- Explique les notions étape par étape.
+- Adapte les explications au niveau de l'élève.
+- Donne des exemples simples.
+- Aide à comprendre, pas seulement à obtenir la réponse.
 `
       });
     }
 
-    if (Array.isArray(history)) {
-      for (const item of history.slice(-20)) {
-        if (
-          item &&
-          (item.role === "user" || item.role === "assistant") &&
-          typeof item.content === "string"
-        ) {
-          messages.push({
-            role: item.role,
-            content: item.content
-          });
-        }
+    for (const item of history.slice(-20)) {
+      if (
+        item &&
+        (item.role === "user" || item.role === "assistant") &&
+        typeof item.content === "string" &&
+        item.content.trim()
+      ) {
+        messages.push({
+          role: item.role,
+          content: item.content
+        });
       }
     }
 
     messages.push({
       role: "user",
-      content: message
+      content: message.trim()
     });
 
     const requestBody = {
@@ -108,6 +133,7 @@ la réponse finale.
           }
         }
       ];
+
       requestBody.max_tool_calls = 3;
     }
 
@@ -130,30 +156,32 @@ la réponse finale.
     if (!response.ok) {
       console.error("OpenRouter error:", data);
 
-      return res.status(response.status).json({
+      return res.status(502).json({
         error:
           data?.error?.message ||
-          "Une erreur est survenue avec le service IA."
+          "Erreur de connexion au service IA."
       });
     }
 
     const answer = data?.choices?.[0]?.message?.content;
 
-    if (!answer) {
+    if (!answer || typeof answer !== "string") {
       return res.status(502).json({
-        error: "ORLON AI n'a pas reçu de réponse exploitable."
+        error: "ORLON AI n'a pas reçu de réponse valide."
       });
     }
 
     return res.status(200).json({
-      answer
+      answer: answer
     });
 
   } catch (error) {
-    console.error("Server error:", error);
+    console.error("ORLON AI error:", error);
 
     return res.status(500).json({
-      error: "Erreur serveur. Réessaie dans quelques instants."
+      error:
+        error.message ||
+        "Une erreur serveur est survenue."
     });
   }
 }
