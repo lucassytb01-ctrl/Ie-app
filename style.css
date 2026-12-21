@@ -540,3 +540,6 @@ button {
     max-width: 94%;
   }
 }
+.status[hidden] {
+  display: none !important;
+}
