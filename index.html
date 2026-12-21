@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#ffffff">
   <title>ORLON AI</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="./style.css?v=2">
 </head>
 
 <body>
@@ -15,16 +15,20 @@
 
     <!-- MENU LATERAL -->
     <aside class="sidebar" id="sidebar">
+
       <div class="sidebar-header">
         <h2>✦ ORLON AI</h2>
       </div>
 
-      <button type="button" id="newChat">＋ Nouvelle discussion</button>
+      <button type="button" id="newChat">
+        ＋ Nouvelle discussion
+      </button>
 
       <h3>Historique</h3>
       <div id="historyList"></div>
 
       <div class="sidebar-bottom">
+
         <button type="button" id="personalizeBtn">
           ⚙️ Personnalisation
         </button>
@@ -32,7 +36,9 @@
         <button type="button" id="plusBtn">
           ✦ ORLON PLUS
         </button>
+
       </div>
+
     </aside>
 
     <div class="overlay" id="overlay"></div>
@@ -41,7 +47,12 @@
     <main class="main">
 
       <header class="topbar">
-        <button type="button" id="menuBtn" aria-label="Ouvrir le menu">
+
+        <button
+          type="button"
+          id="menuBtn"
+          aria-label="Ouvrir le menu"
+        >
           ☰
         </button>
 
@@ -49,47 +60,84 @@
           <strong>✦ ORLON AI</strong>
         </div>
 
-        <button type="button" id="newChatTop" aria-label="Nouvelle discussion">
+        <button
+          type="button"
+          id="newChatTop"
+          aria-label="Nouvelle discussion"
+        >
           ＋
         </button>
+
       </header>
 
       <!-- ACCUEIL -->
       <section id="welcome" class="welcome">
+
         <div class="welcome-logo">✦</div>
 
         <h1>Bonjour !</h1>
-        <p>Je suis ORLON AI. Comment puis-je t'aider aujourd'hui ?</p>
+
+        <p>
+          Je suis ORLON AI. Comment puis-je t'aider aujourd'hui ?
+        </p>
 
         <div class="suggestions">
 
-          <button type="button" data-prompt="Explique-moi quelque chose d'intéressant.">
+          <button
+            type="button"
+            data-prompt="Explique-moi quelque chose d'intéressant."
+          >
             💡 Apprendre quelque chose
           </button>
 
-          <button type="button" data-prompt="Donne-moi une idée de projet original.">
+          <button
+            type="button"
+            data-prompt="Donne-moi une idée de projet original."
+          >
             🚀 Trouver une idée
           </button>
 
-          <button type="button" data-prompt="Aide-moi à programmer un site Internet.">
+          <button
+            type="button"
+            data-prompt="Aide-moi à programmer un site Internet."
+          >
             💻 Programmer
           </button>
 
-          <button type="button" data-prompt="Raconte-moi une anecdote drôle.">
+          <button
+            type="button"
+            data-prompt="Raconte-moi une anecdote drôle."
+          >
             😂 S'amuser
           </button>
 
         </div>
+
       </section>
 
       <!-- MESSAGES -->
-      <section id="messages" class="messages"></section>
+      <section
+        id="messages"
+        class="messages"
+        aria-live="polite"
+      ></section>
 
       <!-- CHARGEMENT -->
-      <div id="status" class="status" hidden>
+      <div
+        id="status"
+        class="status"
+        hidden
+        aria-live="polite"
+      >
+
         <span>🌐</span>
-        <span id="statusText">ORLON AI réfléchit...</span>
+
+        <span id="statusText">
+          ORLON AI réfléchit...
+        </span>
+
         <span class="spinner"></span>
+
       </div>
 
       <!-- ZONE DE SAISIE -->
@@ -132,7 +180,11 @@
 
         </form>
 
-        <p id="micStatus" class="mic-status" aria-live="polite"></p>
+        <p
+          id="micStatus"
+          class="mic-status"
+          aria-live="polite"
+        ></p>
 
         <p class="disclaimer">
           ORLON AI peut toujours se tromper. Donc fais attention.
@@ -141,46 +193,76 @@
       </footer>
 
     </main>
+
   </div>
 
   <!-- PERSONNALISATION -->
-  <div id="personalizeModal" class="modal" hidden>
+  <div
+    id="personalizeModal"
+    class="modal"
+    hidden
+  >
+
     <div class="modal-content">
 
-      <button type="button" data-close="personalizeModal" class="close-btn">
+      <button
+        type="button"
+        data-close="personalizeModal"
+        class="close-btn"
+        aria-label="Fermer"
+      >
         ✕
       </button>
 
       <h2>Personnalisation</h2>
 
-      <p>Personnalise ton expérience ORLON AI.</p>
+      <p>
+        Personnalise ton expérience ORLON AI.
+      </p>
 
-      <button type="button" id="themeToggle">
+      <button
+        type="button"
+        id="themeToggle"
+      >
         Activer le mode sombre
       </button>
 
     </div>
+
   </div>
 
   <!-- ORLON PLUS -->
-  <div id="plusModal" class="modal" hidden>
+  <div
+    id="plusModal"
+    class="modal"
+    hidden
+  >
+
     <div class="modal-content">
 
-      <button type="button" data-close="plusModal" class="close-btn">
+      <button
+        type="button"
+        data-close="plusModal"
+        class="close-btn"
+        aria-label="Fermer"
+      >
         ✕
       </button>
 
       <h2>✦ ORLON PLUS</h2>
 
-      <p>Découvre prochainement ORLON PLUS.</p>
+      <p>
+        Découvre prochainement ORLON PLUS.
+      </p>
 
       <strong>4,99 € / mois</strong>
 
     </div>
+
   </div>
 
   <!-- JAVASCRIPT -->
-  <script src="script.js" defer></script>
+  <script src="./script.js?v=2" defer></script>
 
 </body>
 </html>
