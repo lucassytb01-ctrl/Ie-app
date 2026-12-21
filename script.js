@@ -29,6 +29,7 @@ function newChat() {
     title: "Nouvelle conversation",
     messages: []
   };
+
   conversations.unshift(chat);
   currentId = chat.id;
   save();
@@ -40,8 +41,13 @@ function newChat() {
 
 function deleteChat(id) {
   conversations = conversations.filter(c => c.id !== id);
-  if (currentId === id) currentId = conversations[0]?.id || null;
+
+  if (currentId === id) {
+    currentId = conversations[0]?.id || null;
+  }
+
   if (!currentId) newChat();
+
   save();
   renderHistory();
   renderMessages();
@@ -53,11 +59,13 @@ function renderHistory() {
 
   conversations.forEach(chat => {
     const row = document.createElement("div");
-    row.className = "history-item" + (chat.id === currentId ? " active" : "");
+    row.className =
+      "history-item" + (chat.id === currentId ? " active" : "");
 
     const title = document.createElement("button");
     title.className = "history-title";
     title.textContent = "▤ " + chat.title;
+
     title.onclick = () => {
       currentId = chat.id;
       renderHistory();
@@ -78,8 +86,11 @@ function renderHistory() {
 
 function escapeHTML(value) {
   return String(value).replace(/[&<>"']/g, c => ({
-    "&":"&amp;", "<":"&lt;", ">":"&gt;",
-    '"':"&quot;", "'":"&#39;"
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
   })[c]);
 }
 
@@ -122,6 +133,7 @@ function addMessage(role, content) {
 function renderMessages() {
   const chat = currentChat();
   const messages = $("messages");
+
   messages.replaceChildren();
 
   if (!chat || chat.messages.length === 0) {
@@ -138,6 +150,7 @@ function renderMessages() {
     const content = document.createElement("div");
     content.className = "message-content";
     content.innerHTML = formatMarkdown(message.content);
+
     item.append(content);
 
     if (message.role === "assistant") {
@@ -146,6 +159,7 @@ function renderMessages() {
 
       const copy = document.createElement("button");
       copy.textContent = "Copier";
+
       copy.onclick = async () => {
         try {
           await navigator.clipboard.writeText(message.content);
@@ -191,6 +205,7 @@ function speak(text) {
   }
 
   speechSynthesis.cancel();
+
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = "fr-FR";
   speechSynthesis.speak(utterance);
@@ -201,7 +216,7 @@ function startVoiceInput() {
     window.SpeechRecognition || window.webkitSpeechRecognition;
 
   if (!SpeechRecognition) {
-    alert("La dictée vocale n'est pas prise en charge par ce navigateur. Essaie Chrome.");
+    alert("La dictée vocale n'est pas prise en charge. Essaie Chrome.");
     return;
   }
 
@@ -220,9 +235,11 @@ function startVoiceInput() {
 
   recognition.onresult = event => {
     let transcript = "";
+
     for (let i = event.resultIndex; i < event.results.length; i++) {
       transcript += event.results[i][0].transcript;
     }
+
     $("messageInput").value = transcript;
     $("messageInput").dispatchEvent(new Event("input"));
   };
@@ -241,12 +258,14 @@ function startVoiceInput() {
 
 async function sendMessage(text) {
   if (sending || !text.trim()) return;
+
   if (!currentChat()) newChat();
 
   sending = true;
   $("sendButton").disabled = true;
 
   const chat = currentChat();
+
   addMessage("user", text);
 
   const history = chat.messages.slice(0, -1).slice(-20);
@@ -254,29 +273,33 @@ async function sendMessage(text) {
   const loading = document.createElement("div");
   loading.className = "message assistant";
   loading.textContent = "ORLON AI réfléchit...";
+
   $("messages").append(loading);
   $("welcome").hidden = true;
 
   try {
     const response = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json"
+      },
       body: JSON.stringify({
-        messages: history,
-        text,
+        message: text,
+        history: history,
         studentMode: studentEnabled,
         webSearch: webEnabled
       })
     });
 
     const raw = await response.text();
+
     let data;
 
     try {
       data = JSON.parse(raw);
     } catch {
       throw new Error(
-        "Le serveur a renvoyé une réponse invalide. Vérifie le déploiement Vercel."
+        "Réponse serveur invalide. Vérifie le déploiement Vercel."
       );
     }
 
@@ -284,16 +307,27 @@ async function sendMessage(text) {
       throw new Error(data.error || "Erreur du serveur.");
     }
 
-    if (typeof data.reply !== "string" || !data.reply.trim()) {
-      throw new Error("ORLON AI n'a pas reçu de réponse.");
+    // Le serveur renvoie "answer".
+    // "reply" reste accepté pour compatibilité.
+    const answer = data.answer || data.reply;
+
+    if (typeof answer !== "string" || !answer.trim()) {
+      throw new Error(
+        "Le serveur a répondu, mais le texte de la réponse est vide."
+      );
     }
 
     loading.remove();
-    addMessage("assistant", data.reply);
+    addMessage("assistant", answer);
 
   } catch (error) {
     loading.remove();
-    addMessage("assistant", "Désolé, une erreur est survenue : " + error.message);
+
+    addMessage(
+      "assistant",
+      "Désolé, une erreur est survenue : " + error.message
+    );
+
   } finally {
     sending = false;
     $("sendButton").disabled = false;
@@ -303,17 +337,22 @@ async function sendMessage(text) {
 
 $("chatForm").addEventListener("submit", event => {
   event.preventDefault();
+
   const input = $("messageInput");
   const text = input.value.trim();
+
   if (!text) return;
+
   input.value = "";
   input.style.height = "auto";
+
   sendMessage(text);
 });
 
 $("messageInput").addEventListener("input", event => {
   event.target.style.height = "auto";
-  event.target.style.height = Math.min(event.target.scrollHeight, 150) + "px";
+  event.target.style.height =
+    Math.min(event.target.scrollHeight, 150) + "px";
 });
 
 $("messageInput").addEventListener("keydown", event => {
@@ -324,27 +363,35 @@ $("messageInput").addEventListener("keydown", event => {
 });
 
 document.querySelectorAll("[data-prompt]").forEach(button => {
-  button.addEventListener("click", () => sendMessage(button.dataset.prompt));
+  button.addEventListener("click", () => {
+    sendMessage(button.dataset.prompt);
+  });
 });
 
 $("newChat").onclick = newChat;
+
 $("openSidebar").onclick = () => {
   $("sidebar").classList.add("open");
   $("overlay").classList.add("show");
 };
+
 $("closeSidebar").onclick = closeSidebar;
 $("overlay").onclick = closeSidebar;
 
 $("studentMode").onclick = () => {
   studentEnabled = !studentEnabled;
+
   $("studentMode").classList.toggle("active", studentEnabled);
+
   $("studentMode").textContent =
     "🎓 Mode étudiant : " + (studentEnabled ? "ON" : "OFF");
 };
 
 $("webMode").onclick = () => {
   webEnabled = !webEnabled;
+
   $("webMode").classList.toggle("active", webEnabled);
+
   $("webMode").textContent =
     "🌐 Recherche : " + (webEnabled ? "ON" : "OFF");
 };
@@ -361,14 +408,19 @@ document.querySelectorAll(".close-modal").forEach(button => {
 
 $("saveSettings").onclick = () => {
   const theme = $("themeSelect").value;
+
   document.body.classList.toggle("dark", theme === "dark");
+
   localStorage.setItem("orlon_theme", theme);
   localStorage.setItem("orlon_name", $("nameInput").value);
+
   closeModals();
 };
 
 const savedTheme = localStorage.getItem("orlon_theme") || "light";
+
 document.body.classList.toggle("dark", savedTheme === "dark");
+
 $("themeSelect").value = savedTheme;
 $("nameInput").value = localStorage.getItem("orlon_name") || "";
 
