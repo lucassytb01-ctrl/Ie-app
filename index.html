@@ -6,267 +6,185 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#ffffff">
   <title>ORLON AI</title>
-  <link rel="stylesheet" href="./style.css?v=3">
+  <link rel="stylesheet" href="./style.css?v=4">
+  <script src="./script.js?v=4" defer></script>
 </head>
 <body>
 
-<div class="app">
+  <div class="app">
 
-  <!-- MENU LATÉRAL -->
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-      <a href="#" class="brand" data-page="chat">✦ ORLON AI</a>
-      <button class="icon-btn close-sidebar" id="closeSidebar">✕</button>
-    </div>
+    <!-- MENU LATÉRAL -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-logo">O</div>
+          <span>ORLON AI</span>
+        </div>
+        <button id="closeSidebar" class="icon-button" aria-label="Fermer">×</button>
+      </div>
 
-    <button class="new-chat-btn" id="newChat">
-      <span>＋</span> Nouvelle discussion
-    </button>
-
-    <div class="sidebar-label">ESPACE</div>
-
-    <button class="nav-item active" data-page="chat">
-      <span>✦</span> ORLON AI
-    </button>
-
-    <button class="nav-item premium-nav" data-page="plus">
-      <span>✧</span> ORLON PLUS
-      <span class="plus-mini">PLUS</span>
-    </button>
-
-    <div class="sidebar-label history-label">HISTORIQUE</div>
-    <div id="historyList" class="history-list"></div>
-
-    <div class="sidebar-bottom">
-      <button class="nav-item" id="personalizeBtn">
-        <span>⚙</span> Personnalisation
+      <button id="newChat" class="new-chat-button">
+        <span>＋</span> Nouvelle discussion
       </button>
-      <div class="sidebar-user">
-        <div class="avatar">O</div>
-        <div>
-          <strong>Mon espace</strong>
-          <small>ORLON AI</small>
+
+      <div class="history-heading">Historique</div>
+      <div id="historyList" class="history-list"></div>
+
+      <div class="sidebar-bottom">
+        <button id="personalizeBtn" class="sidebar-button">
+          <span>⚙</span> Paramètres
+        </button>
+
+        <button id="plusMenuBtn" class="plus-menu-button">
+          <span class="plus-logo">O+</span>
+          <span class="plus-menu-text">
+            <strong>ORLON AI PLUS</strong>
+            <small>Découvrir l'abonnement</small>
+          </span>
+          <span class="plus-arrow">›</span>
+        </button>
+      </div>
+    </aside>
+
+    <div id="overlay" class="overlay"></div>
+
+    <!-- CONTENU PRINCIPAL -->
+    <main class="main">
+
+      <header class="topbar">
+        <button id="menuBtn" class="icon-button menu-button" aria-label="Ouvrir le menu">⋯</button>
+
+        <div class="topbar-brand">
+          <div class="brand-logo small-logo">O</div>
+          <span>ORLON AI</span>
         </div>
-      </div>
-    </div>
-  </aside>
 
-  <div class="overlay" id="overlay"></div>
+        <button id="newChatTop" class="icon-button" aria-label="Nouvelle discussion">＋</button>
+      </header>
 
-  <!-- CONTENU PRINCIPAL -->
-  <main class="main">
+      <!-- PAGE CHAT -->
+      <section id="chatPage" class="page active">
+        <div id="messages" class="messages">
 
-    <header class="topbar">
-      <button class="icon-btn" id="menuBtn" aria-label="Ouvrir le menu">☰</button>
-      <div class="topbar-brand">✦ ORLON AI</div>
-      <button class="icon-btn" id="newChatTop" aria-label="Nouvelle discussion">＋</button>
-    </header>
+          <div id="welcome" class="welcome">
+            <div class="welcome-logo">O</div>
+            <h1>Bonjour !</h1>
+            <p>Je suis ORLON AI. Comment puis-je t'aider aujourd'hui ?</p>
 
-    <!-- PAGE CHAT -->
-    <section class="page active" id="chatPage">
-
-      <div class="welcome" id="welcome">
-        <div class="welcome-symbol">✦</div>
-        <h1>Bonjour !</h1>
-        <p>Je suis ORLON AI. Que pouvons-nous faire aujourd'hui ?</p>
-
-        <div class="suggestions">
-          <button data-prompt="Explique-moi quelque chose d'intéressant.">
-            <span>💡</span>
-            <strong>Apprendre</strong>
-            <small>Découvrir quelque chose</small>
-          </button>
-
-          <button data-prompt="Donne-moi une idée de projet original.">
-            <span>🚀</span>
-            <strong>Créer un projet</strong>
-            <small>Trouver de nouvelles idées</small>
-          </button>
-
-          <button data-prompt="Aide-moi à programmer un site Internet.">
-            <span>💻</span>
-            <strong>Programmer</strong>
-            <small>Créer un site ou une app</small>
-          </button>
-
-          <button data-prompt="Raconte-moi une anecdote drôle.">
-            <span>😂</span>
-            <strong>S'amuser</strong>
-            <small>Une petite pause humour</small>
-          </button>
-        </div>
-      </div>
-
-      <div id="messages" class="messages" aria-live="polite"></div>
-
-      <div id="status" class="status" hidden>
-        <span class="status-spinner"></span>
-        <span id="statusText">ORLON AI réfléchit...</span>
-      </div>
-
-      <footer class="composer-area">
-        <form id="chatForm" class="composer">
-          <textarea
-            id="messageInput"
-            placeholder="Pose ta question à ORLON AI..."
-            rows="1"
-            required
-          ></textarea>
-
-          <div class="composer-actions">
-            <button type="button" id="micBtn" class="icon-btn" aria-label="Microphone">🎙️</button>
-            <button type="submit" id="sendBtn" class="send-btn" aria-label="Envoyer">➤</button>
+            <div class="suggestions">
+              <button type="button" data-prompt="Salut ORLON AI !">Discuter avec ORLON</button>
+              <button type="button" data-prompt="Explique-moi quelque chose de compliqué simplement.">M'aider à apprendre</button>
+              <button type="button" data-prompt="Donne-moi une idée originale de vidéo YouTube.">Trouver une idée</button>
+            </div>
           </div>
-        </form>
 
-        <p id="micStatus" class="mic-status"></p>
-        <p class="disclaimer">ORLON AI peut toujours se tromper. Donc fais attention.</p>
-      </footer>
-
-    </section>
-
-    <!-- PAGE ORLON PLUS -->
-    <section class="page plus-page" id="plusPage">
-
-      <div class="plus-hero">
-        <div class="plus-topline">
-          <span class="plus-logo">✦ ORLON PLUS</span>
-          <span class="premium-badge">PREMIUM</span>
         </div>
 
-        <div class="hero-content">
-          <div class="hero-tag">L'EXPÉRIENCE SUPÉRIEURE</div>
-          <h1>Ton intelligence.<br><span>Sans limites.</span></h1>
-          <p>Découvre une nouvelle expérience avec ORLON AI et profite de fonctionnalités avancées.</p>
+        <div class="composer-area">
+          <div id="status" class="status" hidden>
+            <span class="loading-dot"></span>
+            <span id="statusText">ORLON AI réfléchit...</span>
+          </div>
+
+          <form id="chatForm" class="composer">
+            <textarea
+              id="messageInput"
+              placeholder="Écris ton message à ORLON AI..."
+              rows="1"
+              required
+            ></textarea>
+
+            <button id="sendBtn" type="submit" aria-label="Envoyer">
+              ↑
+            </button>
+          </form>
+
+          <p class="disclaimer">
+            ORLON AI peut toujours se tromper. Donc fais attention.
+          </p>
+        </div>
+      </section>
+
+      <!-- PAGE ORLON PLUS -->
+      <section id="plusPage" class="page plus-page">
+        <button id="backToChat" class="back-button">← Retour au chat</button>
+
+        <div class="plus-content">
+          <div class="plus-big-logo">O<span>+</span></div>
+
+          <div class="plus-eyebrow">L'expérience ORLON améliorée</div>
+          <h1>ORLON AI <span>PLUS</span></h1>
+
+          <p class="plus-description">
+            Découvre une expérience ORLON AI avec des avantages supplémentaires.
+          </p>
 
           <div class="price-card">
-            <div class="price-label">ABONNEMENT ORLON PLUS</div>
-            <div class="price">
-              4,99 € <small>/ mois</small>
-            </div>
-            <div class="price-note">Prix envisagé • Paiement non activé</div>
-            <button class="subscribe-btn" id="subscribeBtn">
-              Découvrir ORLON PLUS <span>→</span>
+            <div class="price-label">Abonnement mensuel</div>
+            <div class="price">4,99 €<span>/ mois</span></div>
+
+            <div class="price-divider"></div>
+
+            <ul class="benefits">
+              <li>✓ Accès à ORLON AI PLUS</li>
+              <li>✓ Une expérience améliorée</li>
+              <li>✓ Accès aux futures fonctionnalités PLUS</li>
+            </ul>
+
+            <button id="subscribeBtn" class="subscribe-button">
+              Découvrir le paiement
             </button>
+
+            <p class="payment-note">
+              Le paiement sécurisé sera disponible après configuration.
+            </p>
           </div>
         </div>
+      </section>
 
-        <div class="hero-decoration decoration-one"></div>
-        <div class="hero-decoration decoration-two"></div>
+    </main>
+  </div>
+
+  <!-- MODALE PARAMÈTRES -->
+  <div id="personalizeModal" class="modal" hidden>
+    <div class="modal-card">
+      <button class="modal-close" data-close="personalizeModal">×</button>
+      <h2>Paramètres</h2>
+
+      <div class="setting-row">
+        <div>
+          <strong>Apparence</strong>
+          <p>Choisis ton thème préféré.</p>
+        </div>
+        <button id="themeToggle" class="setting-action">Mode sombre</button>
       </div>
 
-      <div class="plus-content">
-
-        <div class="section-heading">
-          <span>LES AVANTAGES</span>
-          <h2>Une expérience plus complète.</h2>
-          <p>Les fonctionnalités prévues pour les membres ORLON PLUS.</p>
+      <div class="setting-row">
+        <div>
+          <strong>ORLON AI</strong>
+          <p>Version actuelle de ton assistant.</p>
         </div>
-
-        <div class="feature-grid">
-
-          <article class="feature-card">
-            <div class="feature-icon purple">✧</div>
-            <h3>IA avancée</h3>
-            <p>Des réponses plus approfondies et une assistance intelligente.</p>
-            <span class="feature-state">Prévu</span>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon blue">◎</div>
-            <h3>Recherche Web</h3>
-            <p>Rechercher des informations et consulter des sources en ligne.</p>
-            <span class="feature-state">À connecter</span>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon pink">▧</div>
-            <h3>Création d'images</h3>
-            <p>Transformer tes idées en créations visuelles.</p>
-            <span class="feature-state">À connecter</span>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon orange">▤</div>
-            <h3>Analyse de fichiers</h3>
-            <p>Étudier des documents et en extraire les informations utiles.</p>
-            <span class="feature-state">À connecter</span>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon green">♫</div>
-            <h3>Mode vocal avancé</h3>
-            <p>Une expérience vocale plus complète avec ORLON.</p>
-            <span class="feature-state">À connecter</span>
-          </article>
-
-          <article class="feature-card">
-            <div class="feature-icon yellow">ϟ</div>
-            <h3>Réponses prioritaires</h3>
-            <p>Une expérience optimisée pour tes demandes.</p>
-            <span class="feature-state">Prévu</span>
-          </article>
-
-        </div>
-
-        <div class="dashboard-card">
-          <div>
-            <span class="dashboard-label">TON ESPACE PREMIUM</span>
-            <h2>Mon abonnement</h2>
-            <p>Retrouve ici les informations de ton offre ORLON PLUS.</p>
-          </div>
-
-          <div class="subscription-status">
-            <span class="status-dot"></span>
-            <span id="subscriptionStatus">Non abonné</span>
-          </div>
-
-          <button class="secondary-btn" id="manageSubscription">
-            Gérer mon abonnement
-          </button>
-        </div>
-
-        <div class="plus-bottom">
-          <strong>✦ ORLON PLUS</strong>
-          <p>Une nouvelle dimension de l'intelligence artificielle.</p>
-          <small>Les fonctionnalités et le paiement seront activés progressivement.</small>
-        </div>
-
+        <span class="version-label">Version 1.0</span>
       </div>
-    </section>
-
-  </main>
-</div>
-
-<!-- MODALE PERSONNALISATION -->
-<div class="modal" id="personalizeModal" hidden>
-  <div class="modal-content">
-    <button class="modal-close" data-close="personalizeModal">✕</button>
-    <h2>Personnalisation</h2>
-    <p>Configure ton expérience ORLON AI.</p>
-
-    <div class="setting-row">
-      <div>
-        <strong>Mode sombre</strong>
-        <small>Modifier l'apparence du site</small>
-      </div>
-      <button class="toggle-btn" id="themeToggle">Activer</button>
     </div>
   </div>
-</div>
 
-<!-- MODALE ORLON PLUS -->
-<div class="modal" id="plusModal" hidden>
-  <div class="modal-content">
-    <button class="modal-close" data-close="plusModal">✕</button>
-    <div class="modal-plus-symbol">✦</div>
-    <h2>ORLON PLUS</h2>
-    <p>Le paiement n'est pas encore disponible. Cette page présente la future offre premium.</p>
-    <div class="modal-price">4,99 € <small>/ mois</small></div>
-    <button class="subscribe-btn" data-close="plusModal">J'ai compris</button>
+  <!-- MODALE PAIEMENT -->
+  <div id="paymentModal" class="modal" hidden>
+    <div class="modal-card payment-modal">
+      <button class="modal-close" data-close="paymentModal">×</button>
+      <div class="plus-logo payment-logo">O+</div>
+      <h2>ORLON AI PLUS</h2>
+      <div class="payment-price">4,99 € / mois</div>
+      <p>
+        Le paiement n'est pas encore configuré.
+        Tu pourras t'abonner dès que le système de paiement sécurisé sera connecté.
+      </p>
+      <button class="subscribe-button" data-close="paymentModal">
+        Compris
+      </button>
+    </div>
   </div>
-</div>
 
-<script src="./script.js?v=3" defer></script>
 </body>
 </html>
