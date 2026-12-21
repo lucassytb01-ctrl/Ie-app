@@ -1,3 +1,4 @@
+
 const $ = id => document.getElementById(id);
 
 const chatForm = $("chatForm");
@@ -10,23 +11,35 @@ const sendBtn = $("sendBtn");
 const historyList = $("historyList");
 
 let conversations = [];
+let currentConversationId = null;
+let isSending = false;
 
+// Vérification des éléments essentiels
+if (!chatForm || !messageInput || !messagesEl || !sendBtn) {
+  console.error("ORLON AI : un élément HTML essentiel est introuvable.");
+} else {
+
+// Historique
 try {
-  conversations = JSON.parse(localStorage.getItem("orlon_conversations") || "[]");
+  conversations = JSON.parse(
+    localStorage.getItem("orlon_conversations") || "[]"
+  );
   if (!Array.isArray(conversations)) conversations = [];
 } catch {
   conversations = [];
 }
 
-let currentConversationId = null;
-let isSending = false;
-
 function save() {
-  localStorage.setItem("orlon_conversations", JSON.stringify(conversations));
+  localStorage.setItem(
+    "orlon_conversations",
+    JSON.stringify(conversations)
+  );
 }
 
 function currentConversation() {
-  return conversations.find(item => item.id === currentConversationId);
+  return conversations.find(
+    item => item.id === currentConversationId
+  );
 }
 
 function newConversation() {
@@ -42,16 +55,21 @@ function newConversation() {
   save();
   renderHistory();
   renderMessages();
+
   closeSidebar();
   messageInput.focus();
 }
 
 function renderHistory() {
+  if (!historyList) return;
+
   historyList.innerHTML = "";
 
   conversations.forEach(conversation => {
     const button = document.createElement("button");
-    button.className = "history-item" +
+
+    button.className =
+      "history-item" +
       (conversation.id === currentConversationId ? " active" : "");
 
     button.textContent = conversation.title;
@@ -79,7 +97,6 @@ function escapeHTML(value) {
 
 function markdownToHTML(text) {
   let safe = escapeHTML(text);
-
   const codeBlocks = [];
 
   safe = safe.replace(/```([\s\S]*?)```/g, (_, code) => {
@@ -104,8 +121,10 @@ function markdownToHTML(text) {
   return safe;
 }
 
+// Affichage des messages
 function renderMessages() {
   const conversation = currentConversation();
+
   messagesEl.innerHTML = "";
 
   if (!conversation || conversation.messages.length === 0) {
@@ -129,6 +148,7 @@ function displayMessage(message, scroll = true) {
   const bubble = document.createElement("div");
   bubble.className = "message-bubble";
   bubble.innerHTML = markdownToHTML(message.content);
+
   wrapper.appendChild(bubble);
 
   if (message.role === "assistant") {
@@ -146,6 +166,7 @@ function displayMessage(message, scroll = true) {
       const title = document.createElement("div");
       title.className = "sources-title";
       title.textContent = "Sources consultées";
+
       sourceBox.appendChild(title);
 
       message.sources.forEach(source => {
@@ -153,6 +174,7 @@ function displayMessage(message, scroll = true) {
 
         try {
           const url = new URL(source.url);
+
           if (!["http:", "https:"].includes(url.protocol)) return;
 
           const link = document.createElement("a");
@@ -161,9 +183,10 @@ function displayMessage(message, scroll = true) {
           link.target = "_blank";
           link.rel = "noopener noreferrer";
           link.textContent = source.title || url.hostname;
+
           sourceBox.appendChild(link);
         } catch {
-          // Ignore les URL invalides.
+          // URL invalide ignorée
         }
       });
 
@@ -175,6 +198,7 @@ function displayMessage(message, scroll = true) {
 
     const copy = document.createElement("button");
     copy.textContent = "Copier";
+
     copy.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(message.content);
@@ -200,28 +224,51 @@ function displayMessage(message, scroll = true) {
   }
 }
 
+// Indicateur de chargement
 function showLoading() {
-  statusText.textContent = "ORLON AI analyse ta question et recherche si nécessaire…";
-  statusEl.hidden = false;
+  if (statusText) {
+    statusText.textContent =
+      "ORLON AI analyse ta question et recherche si nécessaire…";
+  }
+
+  if (statusEl) statusEl.hidden = false;
   sendBtn.disabled = true;
 }
 
 function hideLoading() {
-  statusEl.hidden = true;
+  if (statusEl) statusEl.hidden = true;
   sendBtn.disabled = false;
 }
 
+// ENVOI DU MESSAGE
 async function sendMessage(rawText) {
-  const text = rawText.trim();
+  const text = String(rawText || "").trim();
 
   if (!text || isSending) return;
 
+  isSending = true;
+  sendBtn.disabled = true;
+
   if (!currentConversationId) {
-    newConversation();
+    const conversation = {
+      id: Date.now().toString(),
+      title: "Nouvelle discussion",
+      messages: []
+    };
+
+    conversations.unshift(conversation);
+    currentConversationId = conversation.id;
   }
 
   const conversation = currentConversation();
 
+  if (!conversation) {
+    isSending = false;
+    hideLoading();
+    return;
+  }
+
+  // Afficher immédiatement le message utilisateur
   conversation.messages.push({
     role: "user",
     content: text
@@ -231,14 +278,13 @@ async function sendMessage(rawText) {
     conversation.title = text.slice(0, 38);
   }
 
+  messageInput.value = "";
+  messageInput.style.height = "auto";
+
   save();
   renderHistory();
   renderMessages();
 
-  messageInput.value = "";
-  messageInput.style.height = "auto";
-
-  isSending = true;
   messageInput.disabled = true;
   showLoading();
 
@@ -264,7 +310,9 @@ async function sendMessage(rawText) {
     const data = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-      throw new Error(data.error || `Erreur serveur (${response.status}).`);
+      throw new Error(
+        data.error || `Erreur serveur (${response.status}).`
+      );
     }
 
     const answer = data.answer || data.reply;
@@ -281,10 +329,15 @@ async function sendMessage(rawText) {
     });
 
   } catch (error) {
+    console.error("Erreur ORLON AI :", error);
+
     conversation.messages.push({
       role: "assistant",
-      content: "Désolé, une erreur est survenue : " + error.message
+      content:
+        "Désolé, une erreur est survenue : " +
+        (error.message || "Erreur inconnue.")
     });
+
   } finally {
     save();
     renderMessages();
@@ -297,66 +350,86 @@ async function sendMessage(rawText) {
   }
 }
 
+// Bouton Envoyer et touche Entrée
 chatForm.addEventListener("submit", event => {
   event.preventDefault();
   sendMessage(messageInput.value);
 });
 
+// Sécurité si le bouton n'est pas configuré comme bouton submit
+sendBtn.addEventListener("click", event => {
+  event.preventDefault();
+  sendMessage(messageInput.value);
+});
+
+// Redimensionnement de la zone de texte
 messageInput.addEventListener("input", () => {
   messageInput.style.height = "auto";
   messageInput.style.height =
     Math.min(messageInput.scrollHeight, 150) + "px";
 });
 
+// Suggestions
 document.querySelectorAll(".suggestions button").forEach(button => {
   button.addEventListener("click", () => {
-    sendMessage(button.dataset.prompt);
+    sendMessage(button.dataset.prompt || button.textContent);
   });
 });
 
-$("newChat").addEventListener("click", newConversation);
-$("newChatTop").addEventListener("click", newConversation);
+// Nouvelle discussion
+if ($("newChat")) {
+  $("newChat").addEventListener("click", newConversation);
+}
 
+if ($("newChatTop")) {
+  $("newChatTop").addEventListener("click", newConversation);
+}
+
+// Menu latéral
 function openSidebar() {
-  $("sidebar").classList.add("open");
-  $("overlay").classList.add("show");
+  $("sidebar")?.classList.add("open");
+  $("overlay")?.classList.add("show");
 }
 
 function closeSidebar() {
-  $("sidebar").classList.remove("open");
-  $("overlay").classList.remove("show");
+  $("sidebar")?.classList.remove("open");
+  $("overlay")?.classList.remove("show");
 }
 
-$("menuBtn").addEventListener("click", () => {
-  if ($("sidebar").classList.contains("open")) {
+$("menuBtn")?.addEventListener("click", () => {
+  if ($("sidebar")?.classList.contains("open")) {
     closeSidebar();
   } else {
     openSidebar();
   }
 });
 
-$("overlay").addEventListener("click", closeSidebar);
+$("overlay")?.addEventListener("click", closeSidebar);
 
-$("plusBtn").addEventListener("click", () => {
+// Modales
+$("plusBtn")?.addEventListener("click", () => {
   $("plusModal").hidden = false;
   closeSidebar();
 });
 
-$("personalizeBtn").addEventListener("click", () => {
+$("personalizeBtn")?.addEventListener("click", () => {
   $("personalizeModal").hidden = false;
   closeSidebar();
 });
 
 document.querySelectorAll("[data-close]").forEach(button => {
   button.addEventListener("click", () => {
-    $(button.dataset.close).hidden = true;
+    const modal = $(button.dataset.close);
+    if (modal) modal.hidden = true;
   });
 });
 
-$("themeToggle").addEventListener("click", () => {
+// Thème
+$("themeToggle")?.addEventListener("click", () => {
   document.body.classList.toggle("dark");
 
   const dark = document.body.classList.contains("dark");
+
   localStorage.setItem("orlon_dark", dark ? "1" : "0");
 
   $("themeToggle").textContent = dark
@@ -366,12 +439,16 @@ $("themeToggle").addEventListener("click", () => {
 
 if (localStorage.getItem("orlon_dark") === "1") {
   document.body.classList.add("dark");
-  $("themeToggle").textContent = "Activer le mode clair";
+
+  if ($("themeToggle")) {
+    $("themeToggle").textContent = "Activer le mode clair";
+  }
 }
 
+// Lecture vocale
 function speak(text) {
   if (!("speechSynthesis" in window)) {
-    alert("La lecture vocale n'est pas disponible sur ce navigateur.");
+    alert("La lecture vocale n'est pas disponible.");
     return;
   }
 
@@ -384,11 +461,13 @@ function speak(text) {
   speechSynthesis.speak(utterance);
 }
 
+// Dictée vocale
 const Recognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
 
-if (Recognition) {
+if (Recognition && $("micBtn")) {
   const recognition = new Recognition();
+
   recognition.lang = "fr-FR";
   recognition.interimResults = false;
 
@@ -396,14 +475,17 @@ if (Recognition) {
     try {
       recognition.start();
       $("micBtn").textContent = "🔴";
-    } catch {
-      // Ignore si le microphone est déjà actif.
+    } catch (error) {
+      console.log("Microphone déjà actif.");
     }
   });
 
   recognition.onresult = event => {
     const transcript = event.results[0][0].transcript;
-    messageInput.value += (messageInput.value ? " " : "") + transcript;
+
+    messageInput.value +=
+      (messageInput.value ? " " : "") + transcript;
+
     messageInput.dispatchEvent(new Event("input"));
   };
 
@@ -414,13 +496,13 @@ if (Recognition) {
   recognition.onerror = () => {
     $("micBtn").textContent = "🎙️";
   };
-} else {
+} else if ($("micBtn")) {
   $("micBtn").addEventListener("click", () => {
-    alert("La dictée vocale n'est pas prise en charge ici. Essaie avec Chrome.");
+    alert("Essaie avec Google Chrome pour utiliser la dictée vocale.");
   });
 }
 
-// Initialisation : aucun indicateur de chargement au démarrage.
+// Initialisation
 hideLoading();
 
 if (conversations.length > 0) {
@@ -429,44 +511,6 @@ if (conversations.length > 0) {
   renderMessages();
 } else {
   newConversation();
-}mResults = false;
-
-  micBtn.addEventListener("click", () => {
-    recognition.start();
-    micBtn.textContent = "🔴";
-  });
-
-  recognition.onresult = event => {
-    messageInput.value += (messageInput.value ? " " : "") +
-      event.results[0][0].transcript;
-    messageInput.dispatchEvent(new Event("input"));
-  };
-
-  recognition.onend = () => {
-    micBtn.textContent = "🎙";
-  };
-
-  recognition.onerror = () => {
-    micBtn.textContent = "🎙";
-  };
-} else {
-  micBtn.addEventListener("click", () => {
-    alert("La dictée vocale n'est pas prise en charge par ce navigateur. Essaie avec Chrome.");
-  });
 }
 
-if (conversations.length > 0) {
-  currentConversationId = conversations[0].id;
-  renderHistory();
-  renderMessages();
-} else {
-  createConversation();
-}put").value = localStorage.getItem("orlon_name") || "";
-
-if (conversations.length) {
-  currentId = conversations[0].id;
-  renderHistory();
-  renderMessages();
-} else {
-  newChat();
 }
