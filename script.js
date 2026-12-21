@@ -1,63 +1,111 @@
 
-const $ = id => document.getElementById(id);
+const chatForm = document.getElementById("chatForm");
+const messageInput = document.getElementById("messageInput");
+const messages = document.getElementById("messages");
+const welcome = document.getElementById("welcome");
+const statusBox = document.getElementById("status");
+const statusText = document.getElementById("statusText");
+const sendBtn = document.getElementById("sendBtn");
+const historyList = document.getElementById("historyList");
 
-const chatForm = $("chatForm");
-const messageInput = $("messageInput");
-const messagesEl = $("messages");
-const welcomeEl = $("welcome");
-const statusEl = $("status");
-const statusText = $("statusText");
-const sendBtn = $("sendBtn");
-const historyList = $("historyList");
+const micBtn = document.getElementById("micBtn");
+const micStatus = document.getElementById("micStatus");
 
-let conversations = [];
-let currentConversationId = null;
+let conversations = JSON.parse(localStorage.getItem("orlon_conversations") || "[]");
+let currentConversation = [];
 let isSending = false;
+let recognition = null;
+let isListening = false;
 
-// Vérification des éléments essentiels
-if (!chatForm || !messageInput || !messagesEl || !sendBtn) {
-  console.error("ORLON AI : un élément HTML essentiel est introuvable.");
-} else {
-
-// Historique
-try {
-  conversations = JSON.parse(
-    localStorage.getItem("orlon_conversations") || "[]"
-  );
-  if (!Array.isArray(conversations)) conversations = [];
-} catch {
-  conversations = [];
+function saveConversations() {
+  localStorage.setItem("orlon_conversations", JSON.stringify(conversations));
 }
 
-function save() {
-  localStorage.setItem(
-    "orlon_conversations",
-    JSON.stringify(conversations)
-  );
+function escapeHTML(text) {
+  return String(text).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 }
 
-function currentConversation() {
-  return conversations.find(
-    item => item.id === currentConversationId
-  );
+function formatText(text) {
+  let safe = escapeHTML(text);
+
+  safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
+  safe = safe.replace(/\*(.*?)\*/g, "<em>$1</em>");
+  safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+  safe = safe.replace(/\n/g, "<br>");
+
+  return safe;
 }
 
-function newConversation() {
-  const conversation = {
-    id: Date.now().toString(),
-    title: "Nouvelle discussion",
-    messages: []
-  };
+function displayMessage(role, text, sources = []) {
+  const message = document.createElement("div");
+  message.className = "message " + role;
 
-  conversations.unshift(conversation);
-  currentConversationId = conversation.id;
+  const content = document.createElement("div");
+  content.className = "message-content";
+  content.innerHTML = formatText(text);
 
-  save();
-  renderHistory();
-  renderMessages();
+  message.appendChild(content);
 
-  closeSidebar();
-  messageInput.focus();
+  if (role === "assistant") {
+    const actions = document.createElement("div");
+    actions.className = "message-actions";
+
+    const copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.textContent = "Copier";
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        copyBtn.textContent = "Copié !";
+        setTimeout(() => copyBtn.textContent = "Copier", 1500);
+      } catch {
+        copyBtn.textContent = "Impossible de copier";
+      }
+    };
+
+    const speakBtn = document.createElement("button");
+    speakBtn.type = "button";
+    speakBtn.textContent = "Lire";
+    speakBtn.onclick = () => {
+      if (!("speechSynthesis" in window)) return;
+      speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "fr-FR";
+      speechSynthesis.speak(utterance);
+    };
+
+    actions.appendChild(copyBtn);
+    actions.appendChild(speakBtn);
+    message.appendChild(actions);
+
+    if (sources.length) {
+      const sourceBox = document.createElement("div");
+      sourceBox.className = "sources";
+      sourceBox.innerHTML = "<strong>Sources :</strong>";
+
+      sources.forEach(source => {
+        if (!source.url) return;
+
+        const link = document.createElement("a");
+        link.href = source.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = source.title || source.url;
+        sourceBox.appendChild(link);
+      });
+
+      message.appendChild(sourceBox);
+    }
+  }
+
+  messages.appendChild(message);
+  messages.scrollTop = messages.scrollHeight;
 }
 
 function renderHistory() {
@@ -65,237 +113,80 @@ function renderHistory() {
 
   historyList.innerHTML = "";
 
-  conversations.forEach(conversation => {
+  conversations.forEach((conversation, index) => {
     const button = document.createElement("button");
+    button.type = "button";
+    button.className = "history-item";
+    button.textContent = conversation.title || "Nouvelle discussion";
 
-    button.className =
-      "history-item" +
-      (conversation.id === currentConversationId ? " active" : "");
-
-    button.textContent = conversation.title;
-
-    button.addEventListener("click", () => {
-      currentConversationId = conversation.id;
-      renderHistory();
+    button.onclick = () => {
+      currentConversation = conversation.messages || [];
       renderMessages();
       closeSidebar();
-    });
+    };
 
     historyList.appendChild(button);
   });
 }
 
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  }[char]));
-}
-
-function markdownToHTML(text) {
-  let safe = escapeHTML(text);
-  const codeBlocks = [];
-
-  safe = safe.replace(/```([\s\S]*?)```/g, (_, code) => {
-    const index = codeBlocks.length;
-    codeBlocks.push(`<pre><code>${code.trim()}</code></pre>`);
-    return `@@CODEBLOCK${index}@@`;
-  });
-
-  safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
-  safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-  safe = safe.replace(/\*(.*?)\*/g, "<em>$1</em>");
-  safe = safe.replace(/^### (.*)$/gm, "<h3>$1</h3>");
-  safe = safe.replace(/^## (.*)$/gm, "<h2>$1</h2>");
-  safe = safe.replace(/^# (.*)$/gm, "<h1>$1</h1>");
-  safe = safe.replace(/^\s*[-*] (.*)$/gm, "• $1");
-  safe = safe.replace(/\n/g, "<br>");
-
-  safe = safe.replace(/@@CODEBLOCK(\d+)@@/g, (_, index) => {
-    return codeBlocks[Number(index)] || "";
-  });
-
-  return safe;
-}
-
-// Affichage des messages
 function renderMessages() {
-  const conversation = currentConversation();
+  messages.innerHTML = "";
 
-  messagesEl.innerHTML = "";
-
-  if (!conversation || conversation.messages.length === 0) {
-    welcomeEl.hidden = false;
-    return;
+  if (welcome) {
+    welcome.style.display = currentConversation.length ? "none" : "block";
   }
 
-  welcomeEl.hidden = true;
-
-  conversation.messages.forEach(message => {
-    displayMessage(message, false);
+  currentConversation.forEach(item => {
+    displayMessage(item.role, item.content);
   });
-
-  messagesEl.scrollTop = messagesEl.scrollHeight;
 }
 
-function displayMessage(message, scroll = true) {
-  const wrapper = document.createElement("article");
-  wrapper.className = `message ${message.role}`;
+function newConversation() {
+  currentConversation = [];
+  messages.innerHTML = "";
 
-  const bubble = document.createElement("div");
-  bubble.className = "message-bubble";
-  bubble.innerHTML = markdownToHTML(message.content);
+  if (welcome) welcome.style.display = "block";
 
-  wrapper.appendChild(bubble);
+  if (messageInput) messageInput.value = "";
 
-  if (message.role === "assistant") {
-    if (message.searched) {
-      const badge = document.createElement("div");
-      badge.className = "search-badge";
-      badge.textContent = "🌐 Recherche Internet effectuée";
-      wrapper.appendChild(badge);
-    }
+  if (speechSynthesis) speechSynthesis.cancel();
 
-    if (Array.isArray(message.sources) && message.sources.length) {
-      const sourceBox = document.createElement("div");
-      sourceBox.className = "sources";
-
-      const title = document.createElement("div");
-      title.className = "sources-title";
-      title.textContent = "Sources consultées";
-
-      sourceBox.appendChild(title);
-
-      message.sources.forEach(source => {
-        if (!source.url) return;
-
-        try {
-          const url = new URL(source.url);
-
-          if (!["http:", "https:"].includes(url.protocol)) return;
-
-          const link = document.createElement("a");
-          link.className = "source-link";
-          link.href = url.href;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          link.textContent = source.title || url.hostname;
-
-          sourceBox.appendChild(link);
-        } catch {
-          // URL invalide ignorée
-        }
-      });
-
-      wrapper.appendChild(sourceBox);
-    }
-
-    const tools = document.createElement("div");
-    tools.className = "message-tools";
-
-    const copy = document.createElement("button");
-    copy.textContent = "Copier";
-
-    copy.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(message.content);
-        copy.textContent = "Copié !";
-        setTimeout(() => copy.textContent = "Copier", 1500);
-      } catch {
-        copy.textContent = "Copie impossible";
-      }
-    });
-
-    const listen = document.createElement("button");
-    listen.textContent = "🔊 Écouter";
-    listen.addEventListener("click", () => speak(message.content));
-
-    tools.append(copy, listen);
-    wrapper.appendChild(tools);
-  }
-
-  messagesEl.appendChild(wrapper);
-
-  if (scroll) {
-    messagesEl.scrollTop = messagesEl.scrollHeight;
-  }
+  closeSidebar();
 }
 
-// Indicateur de chargement
-function showLoading() {
-  if (statusText) {
-    statusText.textContent =
-      "ORLON AI analyse ta question et recherche si nécessaire…";
-  }
-
-  if (statusEl) statusEl.hidden = false;
-  sendBtn.disabled = true;
+function showLoading(text = "ORLON AI réfléchit...") {
+  if (statusBox) statusBox.hidden = false;
+  if (statusText) statusText.textContent = text;
 }
 
 function hideLoading() {
-  if (statusEl) statusEl.hidden = true;
-  sendBtn.disabled = false;
+  if (statusBox) statusBox.hidden = true;
 }
 
-// ENVOI DU MESSAGE
-async function sendMessage(rawText) {
-  const text = String(rawText || "").trim();
+async function sendMessage(text) {
+  text = text.trim();
 
   if (!text || isSending) return;
 
   isSending = true;
-  sendBtn.disabled = true;
 
-  if (!currentConversationId) {
-    const conversation = {
-      id: Date.now().toString(),
-      title: "Nouvelle discussion",
-      messages: []
-    };
-
-    conversations.unshift(conversation);
-    currentConversationId = conversation.id;
-  }
-
-  const conversation = currentConversation();
-
-  if (!conversation) {
-    isSending = false;
-    hideLoading();
-    return;
-  }
-
-  // Afficher immédiatement le message utilisateur
-  conversation.messages.push({
+  currentConversation.push({
     role: "user",
     content: text
   });
 
-  if (conversation.messages.length === 1) {
-    conversation.title = text.slice(0, 38);
-  }
+  if (welcome) welcome.style.display = "none";
+
+  displayMessage("user", text);
 
   messageInput.value = "";
   messageInput.style.height = "auto";
 
-  save();
-  renderHistory();
-  renderMessages();
+  if (sendBtn) sendBtn.disabled = true;
 
-  messageInput.disabled = true;
-  showLoading();
+  showLoading("✦ ORLON AI réfléchit...");
 
   try {
-    const history = conversation.messages
-      .slice(-20)
-      .map(item => ({
-        role: item.role,
-        content: item.content
-      }));
-
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: {
@@ -303,121 +194,245 @@ async function sendMessage(rawText) {
       },
       body: JSON.stringify({
         message: text,
-        history
+        history: currentConversation.slice(-20)
       })
     });
 
-    const data = await response.json().catch(() => ({}));
+    const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(
-        data.error || `Erreur serveur (${response.status}).`
-      );
+      throw new Error(data.error || data.message || "Erreur du serveur.");
     }
 
     const answer = data.answer || data.reply;
 
-    if (typeof answer !== "string" || !answer.trim()) {
+    if (!answer) {
       throw new Error("ORLON AI n'a pas reçu de réponse.");
     }
 
-    conversation.messages.push({
+    currentConversation.push({
       role: "assistant",
-      content: answer,
-      sources: Array.isArray(data.sources) ? data.sources : [],
-      searched: data.searched === true
+      content: answer
     });
 
-  } catch (error) {
-    console.error("Erreur ORLON AI :", error);
+    displayMessage("assistant", answer, data.sources || []);
 
-    conversation.messages.push({
-      role: "assistant",
-      content:
-        "Désolé, une erreur est survenue : " +
-        (error.message || "Erreur inconnue.")
-    });
+    if (!conversations.length || conversations[conversations.length - 1].messages !== currentConversation) {
+      conversations.push({
+        title: text.substring(0, 40),
+        messages: currentConversation
+      });
+    } else {
+      conversations[conversations.length - 1].messages = currentConversation;
+    }
 
-  } finally {
-    save();
-    renderMessages();
+    saveConversations();
     renderHistory();
 
-    isSending = false;
-    messageInput.disabled = false;
+  } catch (error) {
+    displayMessage(
+      "assistant",
+      "Désolé, une erreur est survenue : " + error.message
+    );
+  } finally {
     hideLoading();
+    isSending = false;
+    if (sendBtn) sendBtn.disabled = false;
     messageInput.focus();
   }
 }
 
-// Bouton Envoyer et touche Entrée
-chatForm.addEventListener("submit", event => {
-  event.preventDefault();
-  sendMessage(messageInput.value);
-});
+if (chatForm) {
+  chatForm.addEventListener("submit", event => {
+    event.preventDefault();
+    sendMessage(messageInput.value);
+  });
+}
 
-// Sécurité si le bouton n'est pas configuré comme bouton submit
-sendBtn.addEventListener("click", event => {
-  event.preventDefault();
-  sendMessage(messageInput.value);
-});
+if (messageInput) {
+  messageInput.addEventListener("input", () => {
+    messageInput.style.height = "auto";
+    messageInput.style.height = messageInput.scrollHeight + "px";
+  });
+}
 
-// Redimensionnement de la zone de texte
-messageInput.addEventListener("input", () => {
-  messageInput.style.height = "auto";
-  messageInput.style.height =
-    Math.min(messageInput.scrollHeight, 150) + "px";
-});
-
-// Suggestions
+// SUGGESTIONS
 document.querySelectorAll(".suggestions button").forEach(button => {
   button.addEventListener("click", () => {
-    sendMessage(button.dataset.prompt || button.textContent);
+    const prompt = button.dataset.prompt || button.textContent.trim();
+    sendMessage(prompt);
   });
 });
 
-// Nouvelle discussion
-if ($("newChat")) {
-  $("newChat").addEventListener("click", newConversation);
-}
+// SIDEBAR
+const sidebar = document.getElementById("sidebar");
+const overlay = document.getElementById("overlay");
 
-if ($("newChatTop")) {
-  $("newChatTop").addEventListener("click", newConversation);
-}
-
-// Menu latéral
 function openSidebar() {
-  $("sidebar")?.classList.add("open");
-  $("overlay")?.classList.add("show");
+  if (sidebar) sidebar.classList.add("open");
+  if (overlay) overlay.classList.add("show");
 }
 
 function closeSidebar() {
-  $("sidebar")?.classList.remove("open");
-  $("overlay")?.classList.remove("show");
+  if (sidebar) sidebar.classList.remove("open");
+  if (overlay) overlay.classList.remove("show");
 }
 
-$("menuBtn")?.addEventListener("click", () => {
-  if ($("sidebar")?.classList.contains("open")) {
-    closeSidebar();
-  } else {
-    openSidebar();
+document.getElementById("menuBtn")?.addEventListener("click", openSidebar);
+overlay?.addEventListener("click", closeSidebar);
+
+document.getElementById("newChat")?.addEventListener("click", newConversation);
+document.getElementById("newChatTop")?.addEventListener("click", newConversation);
+
+// PERSONALISATION
+const personalizeModal = document.getElementById("personalizeModal");
+const plusModal = document.getElementById("plusModal");
+
+document.getElementById("personalizeBtn")?.addEventListener("click", () => {
+  if (personalizeModal) personalizeModal.hidden = false;
+});
+
+document.getElementById("plusBtn")?.addEventListener("click", () => {
+  if (plusModal) plusModal.hidden = false;
+});
+
+document.querySelectorAll("[data-close-modal]").forEach(button => {
+  button.addEventListener("click", () => {
+    if (personalizeModal) personalizeModal.hidden = true;
+    if (plusModal) plusModal.hidden = true;
+  });
+});
+
+const themeToggle = document.getElementById("themeToggle");
+
+if (themeToggle) {
+  themeToggle.checked = localStorage.getItem("orlon_dark") === "true";
+
+  document.body.classList.toggle("dark-mode", themeToggle.checked);
+
+  themeToggle.addEventListener("change", () => {
+    document.body.classList.toggle("dark-mode", themeToggle.checked);
+    localStorage.setItem("orlon_dark", themeToggle.checked);
+  });
+}
+
+// MICROPHONE
+function showMicMessage(message) {
+  if (micStatus) micStatus.textContent = message;
+}
+
+function stopListening() {
+  isListening = false;
+
+  if (micBtn) {
+    micBtn.classList.remove("listening");
+    micBtn.textContent = "🎙️";
   }
-});
+}
 
-$("overlay")?.addEventListener("click", closeSidebar);
+async function startVoice() {
+  if (isListening) {
+    if (recognition) recognition.stop();
+    stopListening();
+    showMicMessage("");
+    return;
+  }
 
-// Modales
-$("plusBtn")?.addEventListener("click", () => {
-  $("plusModal").hidden = false;
-  closeSidebar();
-});
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition;
 
-$("personalizeBtn")?.addEventListener("click", () => {
-  $("personalizeModal").hidden = false;
-  closeSidebar();
-});
+  if (!SpeechRecognition) {
+    showMicMessage("La dictée vocale n'est pas disponible dans ce navigateur. Essaie Chrome.");
+    return;
+  }
 
-document.querySelectorAll("[data-close]").forEach(button => {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    showMicMessage("L'accès au microphone n'est pas disponible ici.");
+    return;
+  }
+
+  try {
+    showMicMessage("Demande d'autorisation du microphone...");
+
+    // Demande l'autorisation du microphone
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: true
+    });
+
+    // Libère immédiatement le microphone.
+    stream.getTracks().forEach(track => track.stop());
+
+    recognition = new SpeechRecognition();
+    recognition.lang = "fr-FR";
+    recognition.continuous = false;
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      isListening = true;
+      if (micBtn) {
+        micBtn.classList.add("listening");
+        micBtn.textContent = "🔴";
+      }
+      showMicMessage("Je t'écoute... Parle maintenant !");
+    };
+
+    recognition.onresult = event => {
+      const transcript = event.results[0][0].transcript;
+
+      if (messageInput) {
+        messageInput.value = (
+          messageInput.value.trim() + " " + transcript
+        ).trim();
+
+        messageInput.dispatchEvent(new Event("input"));
+      }
+
+      showMicMessage("Texte reconnu ! Tu peux l'envoyer.");
+    };
+
+    recognition.onerror = event => {
+      const errors = {
+        "not-allowed": "Autorisation du microphone refusée. Vérifie les paramètres de Chrome.",
+        "service-not-allowed": "Le service de reconnaissance vocale est bloqué.",
+        "no-speech": "Je n'ai rien entendu. Réessaie.",
+        "audio-capture": "Aucun microphone détecté.",
+        "network": "Problème de connexion pour la reconnaissance vocale.",
+        "aborted": "Écoute interrompue."
+      };
+
+      showMicMessage(errors[event.error] || "Erreur du microphone : " + event.error);
+      stopListening();
+    };
+
+    recognition.onend = () => {
+      stopListening();
+    };
+
+    recognition.start();
+
+  } catch (error) {
+    if (error.name === "NotAllowedError" || error.name === "PermissionDeniedError") {
+      showMicMessage("Autorisation refusée. Autorise le microphone dans les paramètres de Chrome.");
+    } else if (error.name === "NotFoundError") {
+      showMicMessage("Aucun microphone détecté sur ton téléphone.");
+    } else {
+      showMicMessage("Impossible d'activer le microphone. Réessaie.");
+    }
+
+    stopListening();
+  }
+}
+
+if (micBtn) {
+  micBtn.addEventListener("click", startVoice);
+}
+
+// INITIALISATION
+renderHistory();
+renderMessages();
+hideLoading();
+button => {
   button.addEventListener("click", () => {
     const modal = $(button.dataset.close);
     if (modal) modal.hidden = true;
