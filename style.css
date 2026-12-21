@@ -1,409 +1,635 @@
 
-const $ = id => document.getElementById(id);
-
-const chatForm = $("chatForm");
-const messageInput = $("messageInput");
-const messagesEl = $("messages");
-const welcomeEl = $("welcome");
-const statusEl = $("status");
-const statusText = $("statusText");
-const sendBtn = $("sendBtn");
-const historyList = $("historyList");
-const micBtn = $("micBtn");
-const micStatus = $("micStatus");
-
-let conversations = [];
-let currentConversationId = null;
-let isSending = false;
-let recognition = null;
-
-// Vérification HTML
-if (!chatForm || !messageInput || !messagesEl || !sendBtn) {
-  console.error("ORLON AI : élément HTML manquant.");
-} else {
-
-// HISTORIQUE
-try {
-  conversations = JSON.parse(
-    localStorage.getItem("orlon_conversations") || "[]"
-  );
-  if (!Array.isArray(conversations)) conversations = [];
-} catch {
-  conversations = [];
+:root {
+  --bg: #ffffff;
+  --surface: #f7f7f8;
+  --surface-hover: #eeeeef;
+  --text: #171717;
+  --muted: #777777;
+  --border: #e5e5e5;
+  --accent: #111111;
+  --user-message: #f1f1f1;
+  --assistant-message: transparent;
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
 }
 
-function save() {
-  localStorage.setItem(
-    "orlon_conversations",
-    JSON.stringify(conversations)
-  );
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
-function getConversation() {
-  return conversations.find(c => c.id === currentConversationId);
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
 }
 
-function createConversation() {
-  const conversation = {
-    id: Date.now().toString(),
-    title: "Nouvelle discussion",
-    messages: []
-  };
-
-  conversations.unshift(conversation);
-  currentConversationId = conversation.id;
-  save();
-
-  return conversation;
+body {
+  min-height: 100vh;
+  overflow: hidden;
 }
 
-// AFFICHAGE
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
+button,
+textarea {
+  font: inherit;
 }
 
-function formatMessage(text) {
-  let safe = escapeHTML(text);
-
-  safe = safe.replace(/```([\s\S]*?)```/g, "<pre><code>$1</code></pre>");
-  safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
-  safe = safe.replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>");
-  safe = safe.replace(/\*(.*?)\*/g, "<em>$1</em>");
-  safe = safe.replace(/^### (.*)$/gm, "<h3>$1</h3>");
-  safe = safe.replace(/^## (.*)$/gm, "<h2>$1</h2>");
-  safe = safe.replace(/^# (.*)$/gm, "<h1>$1</h1>");
-  safe = safe.replace(/^\s*[-*] (.*)$/gm, "• $1");
-  safe = safe.replace(/\n/g, "<br>");
-
-  return safe;
+button {
+  cursor: pointer;
+  border: none;
+  color: inherit;
 }
 
-function displayMessage(message) {
-  const wrapper = document.createElement("article");
-  wrapper.className = "message " + message.role;
+.app {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
 
-  const bubble = document.createElement("div");
-  bubble.className = "message-bubble";
-  bubble.innerHTML = formatMessage(message.content);
+/* SIDEBAR */
 
-  wrapper.appendChild(bubble);
+.sidebar {
+  width: 270px;
+  min-width: 270px;
+  height: 100%;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 14px;
+  transition: transform 0.25s ease;
+  z-index: 20;
+}
 
-  if (message.role === "assistant") {
-    if (message.searched) {
-      const badge = document.createElement("div");
-      badge.className = "search-badge";
-      badge.textContent = "🌐 Recherche Internet effectuée";
-      wrapper.appendChild(badge);
-    }
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 28px;
+}
 
-    if (Array.isArray(message.sources) && message.sources.length) {
-      const sourceBox = document.createElement("div");
-      sourceBox.className = "sources";
+.logo {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
 
-      const title = document.createElement("strong");
-      title.textContent = "Sources consultées";
-      sourceBox.appendChild(title);
+.logo span {
+  color: #777777;
+}
 
-      message.sources.forEach(source => {
-        try {
-          const url = new URL(source.url);
-          if (!["http:", "https:"].includes(url.protocol)) return;
+.new-chat {
+  width: 100%;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  text-align: left;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 25px;
+  transition: 0.2s;
+}
 
-          const link = document.createElement("a");
-          link.href = url.href;
-          link.target = "_blank";
-          link.rel = "noopener noreferrer";
-          link.textContent = source.title || url.hostname;
-          sourceBox.appendChild(link);
-        } catch {}
-      });
+.new-chat:hover {
+  background: var(--surface-hover);
+}
 
-      wrapper.appendChild(sourceBox);
-    }
+.sidebar-title {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  margin: 8px 8px 12px;
+  text-transform: uppercase;
+}
 
-    const tools = document.createElement("div");
-    tools.className = "message-tools";
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+}
 
-    const copy = document.createElement("button");
-    copy.type = "button";
-    copy.textContent = "Copier";
+.history-item {
+  padding: 11px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  color: var(--text);
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
-    copy.onclick = async () => {
-      try {
-        await navigator.clipboard.writeText(message.content);
-        copy.textContent = "Copié !";
-        setTimeout(() => copy.textContent = "Copier", 1500);
-      } catch {
-        copy.textContent = "Copie impossible";
-      }
-    };
+.history-item:hover {
+  background: var(--surface-hover);
+}
 
-    const listen = document.createElement("button");
-    listen.type = "button";
-    listen.textContent = "🔊 Écouter";
-    listen.onclick = () => speak(message.content);
+.sidebar-bottom {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
 
-    tools.append(copy, listen);
-    wrapper.appendChild(tools);
+.sidebar-button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px;
+  background: transparent;
+  border-radius: 10px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.sidebar-button:hover {
+  background: var(--surface-hover);
+}
+
+/* MAIN */
+
+.main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: var(--bg);
+}
+
+.topbar {
+  height: 64px;
+  min-height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px;
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar-left,
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.icon-button {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border-radius: 10px;
+  background: transparent;
+  font-size: 21px;
+}
+
+.icon-button:hover {
+  background: var(--surface);
+}
+
+.topbar-title {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* WELCOME */
+
+.welcome {
+  width: 100%;
+  max-width: 760px;
+  margin: auto;
+  padding: 25px;
+  text-align: center;
+}
+
+.welcome h1 {
+  font-size: clamp(27px, 5vw, 40px);
+  letter-spacing: -1.5px;
+  margin-bottom: 13px;
+}
+
+.welcome p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.6;
+  margin-bottom: 30px;
+}
+
+.suggestions {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+}
+
+.suggestions button {
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  text-align: left;
+  font-size: 14px;
+  transition: 0.2s;
+}
+
+.suggestions button:hover {
+  background: var(--surface);
+  transform: translateY(-2px);
+}
+
+/* MESSAGES */
+
+.messages {
+  flex: 1;
+  width: 100%;
+  max-width: 850px;
+  margin: 0 auto;
+  padding: 25px 22px;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 25px;
+  animation: appear 0.2s ease;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
   }
-
-  messagesEl.appendChild(wrapper);
-}
-
-function renderMessages() {
-  const conversation = getConversation();
-
-  messagesEl.innerHTML = "";
-
-  if (!conversation || conversation.messages.length === 0) {
-    if (welcomeEl) welcomeEl.hidden = false;
-    return;
-  }
-
-  if (welcomeEl) welcomeEl.hidden = true;
-
-  conversation.messages.forEach(displayMessage);
-
-  messagesEl.scrollTop = messagesEl.scrollHeight;
-}
-
-function renderHistory() {
-  if (!historyList) return;
-
-  historyList.innerHTML = "";
-
-  conversations.forEach(conversation => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "history-item";
-    button.textContent = conversation.title;
-
-    button.onclick = () => {
-      currentConversationId = conversation.id;
-      renderHistory();
-      renderMessages();
-      closeSidebar();
-    };
-
-    historyList.appendChild(button);
-  });
-}
-
-// CHARGEMENT
-function showLoading() {
-  if (statusEl) statusEl.hidden = false;
-  if (statusText) statusText.textContent = "✦ ORLON AI réfléchit...";
-  sendBtn.disabled = true;
-}
-
-function hideLoading() {
-  if (statusEl) statusEl.hidden = true;
-  sendBtn.disabled = false;
-}
-
-// ENVOI
-async function sendMessage(rawText) {
-  const text = String(rawText || "").trim();
-
-  if (!text || isSending) return;
-
-  isSending = true;
-
-  let conversation = getConversation();
-
-  if (!conversation) {
-    conversation = createConversation();
-  }
-
-  // Affichage immédiat du message
-  conversation.messages.push({
-    role: "user",
-    content: text
-  });
-
-  if (conversation.messages.length === 1) {
-    conversation.title = text.slice(0, 38);
-  }
-
-  messageInput.value = "";
-  messageInput.style.height = "auto";
-
-  if (welcomeEl) welcomeEl.hidden = true;
-
-  save();
-  renderHistory();
-  renderMessages();
-
-  showLoading();
-
-  try {
-    const history = conversation.messages.slice(-20).map(item => ({
-      role: item.role,
-      content: item.content
-    }));
-
-    const response = await fetch("/api/chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        message: text,
-        history
-      })
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.error || data.message || "Erreur serveur " + response.status
-      );
-    }
-
-    const answer = data.answer || data.reply;
-
-    if (!answer || typeof answer !== "string") {
-      throw new Error("ORLON AI n'a pas reçu de réponse.");
-    }
-
-    conversation.messages.push({
-      role: "assistant",
-      content: answer,
-      sources: Array.isArray(data.sources) ? data.sources : [],
-      searched: data.searched === true
-    });
-
-  } catch (error) {
-    console.error("Erreur ORLON AI :", error);
-
-    conversation.messages.push({
-      role: "assistant",
-      content: "Désolé, une erreur est survenue : " + error.message
-    });
-
-  } finally {
-    save();
-    renderMessages();
-    renderHistory();
-
-    isSending = false;
-    hideLoading();
-    messageInput.focus();
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-// FORMULAIRE : un seul gestionnaire pour éviter les doubles envois
-chatForm.addEventListener("submit", event => {
-  event.preventDefault();
-  sendMessage(messageInput.value);
-});
-
-messageInput.addEventListener("input", () => {
-  messageInput.style.height = "auto";
-  messageInput.style.height =
-    Math.min(messageInput.scrollHeight, 150) + "px";
-});
-
-// SUGGESTIONS
-document.querySelectorAll(".suggestions button").forEach(button => {
-  button.addEventListener("click", () => {
-    sendMessage(button.dataset.prompt || button.textContent);
-  });
-});
-
-// NOUVELLE DISCUSSION
-function newConversation() {
-  createConversation();
-  renderHistory();
-  renderMessages();
-  closeSidebar();
-  messageInput.focus();
+.message.user {
+  align-items: flex-end;
 }
 
-$("newChat")?.addEventListener("click", newConversation);
-$("newChatTop")?.addEventListener("click", newConversation);
-
-// MENU
-function openSidebar() {
-  $("sidebar")?.classList.add("open");
-  $("overlay")?.classList.add("show");
+.message.assistant {
+  align-items: flex-start;
 }
 
-function closeSidebar() {
-  $("sidebar")?.classList.remove("open");
-  $("overlay")?.classList.remove("show");
+.message-content {
+  max-width: 85%;
+  padding: 14px 17px;
+  border-radius: 17px;
+  font-size: 15px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
 }
 
-$("menuBtn")?.addEventListener("click", openSidebar);
-$("overlay")?.addEventListener("click", closeSidebar);
-
-// MODALES
-$("plusBtn")?.addEventListener("click", () => {
-  if ($("plusModal")) $("plusModal").hidden = false;
-  closeSidebar();
-});
-
-$("personalizeBtn")?.addEventListener("click", () => {
-  if ($("personalizeModal")) $("personalizeModal").hidden = false;
-  closeSidebar();
-});
-
-document.querySelectorAll("[data-close]").forEach(button => {
-  button.addEventListener("click", () => {
-    const modal = $(button.dataset.close);
-    if (modal) modal.hidden = true;
-  });
-});
-
-document.querySelectorAll("[data-close-modal]").forEach(button => {
-  button.addEventListener("click", () => {
-    $("personalizeModal")?.setAttribute("hidden", "");
-    $("plusModal")?.setAttribute("hidden", "");
-  });
-});
-
-// THÈME
-const themeToggle = $("themeToggle");
-
-function applyTheme(dark) {
-  document.body.classList.toggle("dark", dark);
-  document.body.classList.toggle("dark-mode", dark);
-  localStorage.setItem("orlon_dark", dark ? "1" : "0");
+.message.user .message-content {
+  background: var(--user-message);
+  border-bottom-right-radius: 5px;
 }
 
-if (themeToggle) {
-  const dark = localStorage.getItem("orlon_dark") === "1" ||
-    localStorage.getItem("orlon_dark") === "true";
+.message.assistant .message-content {
+  background: var(--assistant-message);
+  border-bottom-left-radius: 5px;
+  padding-left: 0;
+}
 
-  applyTheme(dark);
+.message-content p {
+  margin-bottom: 10px;
+}
 
-  if (themeToggle.type === "checkbox") {
-    themeToggle.checked = dark;
-    themeToggle.addEventListener("change", () => {
-      applyTheme(themeToggle.checked);
-    });
-  } else {
-    themeToggle.addEventListener("click", () => {
-      applyTheme(!document.body.classList.contains("dark"));
-    });
+.message-content p:last-child {
+  margin-bottom: 0;
+}
+
+.message-content ul,
+.message-content ol {
+  padding-left: 22px;
+  margin: 10px 0;
+}
+
+.message-content pre {
+  padding: 14px;
+  margin: 12px 0;
+  background: #202020;
+  color: #ffffff;
+  border-radius: 10px;
+  overflow-x: auto;
+  font-size: 13px;
+}
+
+.message-content code {
+  font-family: monospace;
+}
+
+.message-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.message-actions button {
+  background: transparent;
+  color: var(--muted);
+  padding: 6px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+
+.message-actions button:hover {
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* STATUS */
+
+.status {
+  max-width: 850px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 8px 22px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.status-content {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.status.hidden {
+  display: none;
+}
+
+.status-icon {
+  animation: rotate 1.5s linear infinite;
+}
+
+@keyframes rotate {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-// LECTURE VOCALE
-function speak(text) {
-  if (!("speechSynthesis" in window)) return;
+/* COMPOSER */
 
-  speechSynthesis.cancel();
+.composer-area {
+  width: 100%;
+  padding: 12px 20px 10px;
+  background: var(--bg);
+}
 
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang = "fr-FR";
+.composer {
+  max-width: 800px;
+  margin: 0 auto;
+  min-height: 58px;
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  padding: 9px 10px 9px 17px;
+  border: 1px solid #d8d8d8;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: var(--shadow);
+}
+
+.composer textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 150px;
+  min-height: 38px;
+  resize: none;
+  outline: none;
+  border: none;
+  background: transparent;
+  color: #171717;
+  padding: 10px 0;
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+.composer textarea::placeholder {
+  color: #999999;
+}
+
+.composer button {
+  flex-shrink: 0;
+  width: 39px;
+  height: 39px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  font-size: 19px;
+  color: #333333;
+}
+
+.composer button:hover {
+  background: var(--surface);
+}
+
+.composer button[type="submit"] {
+  background: #171717;
+  color: #ffffff;
+}
+
+.composer button[type="submit"]:hover {
+  background: #444444;
+}
+
+.composer button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.mic-status {
+  max-width: 800px;
+  margin: 7px auto 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+  min-height: 15px;
+}
+
+.disclaimer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 11px;
+  padding: 8px 10px 12px;
+}
+
+/* OVERLAY */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 15;
+  display: none;
+}
+
+.overlay.active {
+  display: block;
+}
+
+/* MODALS */
+
+.modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: calc(100% - 35px);
+  max-width: 420px;
+  background: #ffffff;
+  color: #171717;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.18);
+  z-index: 50;
+  display: none;
+}
+
+.modal.active {
+  display: block;
+}
+
+.modal h2 {
+  font-size: 21px;
+  margin-bottom: 15px;
+}
+
+.modal p {
+  color: #666666;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 17px;
+}
+
+.modal button {
+  padding: 11px 15px;
+  border-radius: 10px;
+  background: #171717;
+  color: #ffffff;
+  margin-top: 10px;
+}
+
+/* DARK MODE */
+
+body.dark {
+  --bg: #171717;
+  --surface: #222222;
+  --surface-hover: #303030;
+  --text: #f5f5f5;
+  --muted: #aaaaaa;
+  --border: #333333;
+  --user-message: #303030;
+  --assistant-message: transparent;
+  --shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+}
+
+body.dark .sidebar,
+body.dark .new-chat,
+body.dark .suggestions button,
+body.dark .composer {
+  background: #222222;
+  color: #f5f5f5;
+}
+
+body.dark .composer {
+  border-color: #444444;
+}
+
+body.dark .composer textarea {
+  color: #ffffff;
+}
+
+body.dark .composer button {
+  color: #ffffff;
+}
+
+body.dark .composer button[type="submit"] {
+  background: #ffffff;
+  color: #171717;
+}
+
+body.dark .modal {
+  background: #222222;
+  color: #ffffff;
+}
+
+body.dark .modal p {
+  color: #bbbbbb;
+}
+
+/* MOBILE */
+
+@media (max-width: 700px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    transform: translateX(-100%);
+    width: 280px;
+    min-width: 280px;
+    box-shadow: none;
+  }
+
+  .sidebar.open {
+    transform: translateX(0);
+    box-shadow: 10px 0 30px rgba(0, 0, 0, 0.12);
+  }
+
+  .topbar {
+    padding: 0 13px;
+    height: 58px;
+    min-height: 58px;
+  }
+
+  .messages {
+    padding: 18px 14px;
+  }
+
+  .message-content {
+    max-width: 92%;
+    font-size: 14px;
+  }
+
+  .welcome {
+    padding: 20px 16px;
+  }
+
+  .welcome h1 {
+    font-size: 29px;
+  }
+
+  .suggestions {
+    grid-template-columns: 1fr;
+  }
+
+  .composer-area {
+    padding: 9px 10px 5px;
+  }
+
+  .composer {
+    border-radius: 16px;
+    padding: 7px 8px 7px 13px;
+  }
+
+  .disclaimer {
+    font-size: 10px;
+    padding-bottom: 9px;
+  }
+}
+lang = "fr-FR";
   utterance.rate = 1;
 
   speechSynthesis.speak(utterance);
