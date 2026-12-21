@@ -1,117 +1,94 @@
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#ffffff">
   <title>ORLON AI</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="app">
-  <aside class="sidebar" id="sidebar">
-    <div class="brand">
-      <div class="logo">✦</div>
-      <b>ORLON AI</b>
-      <button id="closeSidebar" class="icon">×</button>
-    </div>
+  <div class="app">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-top">
+        <div class="brand"><span class="brand-icon">✦</span> ORLON AI</div>
+        <button class="new-chat" id="newChat">＋ Nouvelle discussion</button>
+        <div class="history-title">Historique</div>
+        <div id="historyList" class="history-list"></div>
+      </div>
+      <div class="side-bottom">
+        <button id="personalizeBtn" class="side-action">⚙ Personnalisation</button>
+        <button id="plusBtn" class="side-action">✦ ORLON PLUS</button>
+      </div>
+    </aside>
 
-    <button id="newChat" class="new-chat">＋ Nouvelle conversation</button>
-    <p class="side-label">HISTORIQUE</p>
-    <div id="historyList" class="history-list"></div>
+    <main class="main">
+      <header class="topbar">
+        <button id="menuBtn" class="icon-btn" aria-label="Ouvrir le menu">☰</button>
+        <div class="top-brand"><span>✦</span> ORLON AI</div>
+        <button id="newChatTop" class="icon-btn" aria-label="Nouvelle discussion">＋</button>
+      </header>
 
-    <div class="side-bottom">
-      <button id="settingsButton">⚙ Personnalisation</button>
-      <button id="plusButton">♛ Découvrir ORLON PLUS</button>
-      <small>ORLON AI · v0.0.05</small>
-    </div>
-  </aside>
+      <section id="chat" class="chat">
+        <div id="welcome" class="welcome">
+          <div class="welcome-logo">✦</div>
+          <h1>Bonjour ! Je suis ORLON AI.</h1>
+          <p>Que souhaites-tu faire aujourd'hui ?</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Explique-moi comment fonctionne l'intelligence artificielle.">Explique-moi l'intelligence artificielle</button>
+            <button class="suggestion" data-prompt="Donne-moi une idée de projet original.">Trouve-moi une idée de projet</button>
+            <button class="suggestion" data-prompt="Raconte-moi une anecdote étonnante.">Raconte-moi une anecdote</button>
+          </div>
+        </div>
+        <div id="messages" class="messages"></div>
+      </section>
+
+      <div class="composer-area">
+        <div id="status" class="status" hidden>
+          <span class="status-icon">🌐</span>
+          <span id="statusText">ORLON AI vérifie les informations…</span>
+          <span class="loader"></span>
+        </div>
+
+        <form id="chatForm" class="composer">
+          <textarea id="messageInput" rows="1" placeholder="Écris ton message à ORLON AI…" autocomplete="off"></textarea>
+          <div class="composer-actions">
+            <button type="button" id="micBtn" class="tool-btn" title="Dicter un message">🎙</button>
+            <button type="submit" id="sendBtn" class="send-btn" aria-label="Envoyer">↑</button>
+          </div>
+        </form>
+        <div class="disclaimer">ORLON AI peut toujours se tromper. Donc fais attention.</div>
+      </div>
+    </main>
+  </div>
 
   <div id="overlay" class="overlay"></div>
 
-  <main class="main">
-    <header class="topbar">
-      <button id="openSidebar" class="icon">☰</button>
-      <div class="top-brand"><span class="logo mini">✦</span><b>ORLON AI</b></div>
-      <button id="topSettings" class="icon">⚙</button>
-    </header>
-
-    <section id="chatArea" class="chat-area">
-      <div id="welcome" class="welcome">
-        <div class="welcome-logo">✦</div>
-        <h1>Comment puis-je t'aider ?</h1>
-        <p>Ton assistant intelligent, prêt à discuter.</p>
-        <div class="suggestions">
-          <button data-prompt="Aide-moi à réviser un cours.">🎓 <b>Étudier</b><small>Comprendre un cours</small></button>
-          <button data-prompt="Aide-moi à créer un programme informatique.">⌘ <b>Coder</b><small>Créer un programme</small></button>
-          <button data-prompt="Explique-moi une actualité récente.">🌐 <b>Rechercher</b><small>Trouver des informations</small></button>
-          <button data-prompt="Donne-moi des idées originales de projets.">💡 <b>Imaginer</b><small>Trouver des idées</small></button>
-        </div>
-      </div>
-      <div id="messages" class="messages"></div>
-    </section>
-
-    <footer class="composer-area">
-      <div class="mode-row">
-        <button id="studentMode" class="chip">🎓 Mode étudiant : OFF</button>
-        <button id="webMode" class="chip">🌐 Recherche : OFF</button>
-      </div>
-      <form id="chatForm" class="composer">
-        <textarea id="messageInput" rows="1" placeholder="Écris ton message à ORLON AI..."></textarea>
-        <div class="composer-actions">
-          <button type="button" id="voiceButton" class="icon" title="Dicter un message">🎙</button>
-          <button type="submit" id="sendButton" class="send">↑</button>
-        </div>
-      </form>
-      <div class="disclaimer">ORLON AI peut toujours se tromper. Donc fais attention.</div>
-    </footer>
-  </main>
-</div>
-
-<div id="settingsModal" class="modal hidden">
-  <div class="modal-card">
-    <div class="modal-title"><h2>Personnalisation</h2><button class="close-modal icon">×</button></div>
-    <label for="themeSelect">Apparence</label>
-    <select id="themeSelect">
-      <option value="light">Blanc et noir</option>
-      <option value="dark">Noir et blanc</option>
-    </select>
-    <label for="nameInput">Nom du profil</label>
-    <input id="nameInput" maxlength="30" placeholder="Mon profil">
-    <button id="saveSettings" class="primary">Enregistrer</button>
-  </div>
-</div>
-
-<div id="plusModal" class="modal hidden">
-  <div class="modal-card">
-    <div class="modal-title"><h2>♛ ORLON PLUS</h2><button class="close-modal icon">×</button></div>
-    <p class="muted">Une expérience améliorée pour aller plus loin.</p>
-    <div class="plan">
-      <b>ORLON FREE</b><h2>0 € <small>/ mois</small></h2>
-      <p>Assistant classique, historique, mode vocal et étudiant.</p>
-    </div>
-    <div class="plan featured">
-      <b>✦ ORLON PLUS</b><h2>4,99 € <small>/ mois</small></h2>
+  <div id="plusModal" class="modal" hidden>
+    <div class="modal-card">
+      <button class="modal-close" data-close="plusModal">×</button>
+      <div class="modal-logo">✦</div>
+      <h2>ORLON PLUS</h2>
+      <p>Une expérience ORLON AI encore plus avancée.</p>
+      <div class="price">4,99 € <small>/ mois</small></div>
       <ul>
-        <li>Modèle IA plus rapide, selon disponibilité</li>
-        <li>Réponses prioritaires</li>
+        <li>Accès prioritaire aux modèles avancés</li>
         <li>Conversations plus longues</li>
-        <li>Mode étudiant avancé</li>
-        <li>Plus de recherches Internet</li>
-        <li>Fonctionnalités vocales améliorées</li>
-        <li>Accès anticipé aux nouveautés</li>
+        <li>Fonctions avancées à venir</li>
       </ul>
-      <button class="primary" disabled>Bientôt disponible</button>
+      <p class="coming-soon">Les abonnements ne sont pas encore disponibles.</p>
     </div>
-    <div class="plan">
-      <b>ORLON PRO</b><h2>9,99 € <small>/ mois</small></h2>
-      <p>Une formule avancée envisagée pour les utilisateurs intensifs.</p>
-    </div>
-    <p class="notice">Les abonnements et paiements ne sont pas encore activés. Les prix et avantages sont provisoires.</p>
   </div>
-</div>
 
-<script src="script.js"></script>
+  <div id="personalizeModal" class="modal" hidden>
+    <div class="modal-card">
+      <button class="modal-close" data-close="personalizeModal">×</button>
+      <h2>Personnalisation</h2>
+      <p>Choisis l'apparence de ORLON AI.</p>
+      <button id="themeToggle" class="modal-option">Passer en mode sombre</button>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
 </body>
 </html>
